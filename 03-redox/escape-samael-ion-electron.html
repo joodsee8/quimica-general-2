@@ -1,0 +1,1543 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>S.A.M.A.E.L. - Escape Room Redox</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600;700&family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-dark: #080a0f;
+            --toxic-green: #10b981;
+            --toxic-glow: #059669;
+            --acid-yellow: #f59e0b;
+            --blood-red: #dc2626;
+            --terminal-green: #34d399;
+        }
+
+        body {
+            font-family: 'Share Tech Mono', monospace;
+            background-color: var(--bg-dark);
+            color: #d1d5db;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        .font-orbitron {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        .font-code {
+            font-family: 'Fira Code', monospace;
+        }
+
+        /* CRT Screen Scanline Effect */
+        .crt-overlay {
+            position: relative;
+        }
+        .crt-overlay::after {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+            z-index: 20;
+            background-size: 100% 4px, 6px 100%;
+            pointer-events: none;
+        }
+
+        /* Glowing Effects */
+        .glow-toxic {
+            text-shadow: 0 0 8px rgba(16, 185, 129, 0.7), 0 0 15px rgba(16, 185, 129, 0.4);
+        }
+        .glow-red {
+            text-shadow: 0 0 8px rgba(220, 38, 38, 0.8), 0 0 15px rgba(220, 38, 38, 0.5);
+        }
+        .box-glow-toxic {
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.25), inset 0 0 10px rgba(16, 185, 129, 0.1);
+        }
+        .box-glow-red {
+            box-shadow: 0 0 15px rgba(220, 38, 38, 0.3), inset 0 0 10px rgba(220, 38, 38, 0.15);
+        }
+
+        /* Custom Scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #059669;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #10b981;
+        }
+
+        /* Subtitle pulse animation */
+        @keyframes pulse-fast {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+        .pulse-sub {
+            animation: pulse-fast 1.2s infinite;
+        }
+
+        /* Custom Input Styling */
+        input[type="text"], input[type="number"], select {
+            background-color: rgba(15, 23, 42, 0.8);
+            border: 1px solid #059669;
+            color: #34d399;
+        }
+        input[type="text"]:focus, input[type="number"]:focus, select:focus {
+            outline: none;
+            border-color: #10b981;
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.4);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between crt-overlay bg-slate-950 text-slate-200">
+
+    <!-- TOP HEADER / STATUS BAR -->
+    <header class="w-full bg-slate-900/90 border-b border-emerald-800/60 p-3 px-4 flex flex-wrap items-center justify-between shadow-lg z-30">
+        <!-- Title & S.A.M.A.E.L Status -->
+        <div class="flex items-center space-x-3">
+            <div class="relative flex items-center justify-center">
+                <i class="fa-solid fa-biohazard text-emerald-400 text-2xl animate-pulse"></i>
+            </div>
+            <div>
+                <h1 class="font-orbitron font-bold text-lg md:text-xl text-emerald-400 tracking-wider glow-toxic">S.A.M.A.E.L.</h1>
+                <p class="text-xs text-slate-400">LABORATORIO SUBTERRÁNEO REDOX - NIVEL V</p>
+            </div>
+        </div>
+
+        <!-- Toxicity Gas Bar (Timer) -->
+        <div class="flex-1 max-w-md mx-4 my-2 sm:my-0">
+            <div class="flex justify-between items-center text-xs font-orbitron mb-1">
+                <span class="text-red-400 font-bold flex items-center gap-1">
+                    <i class="fa-solid fa-skull"></i> TOXICIDAD ATMOSFÉRICA
+                </span>
+                <span id="timer-display" class="text-amber-400 font-code font-bold text-sm">10:00</span>
+            </div>
+            <div class="w-full bg-slate-800 h-3.5 rounded-full overflow-hidden border border-slate-700">
+                <div id="gas-bar" class="bg-gradient-to-r from-emerald-500 via-amber-500 to-red-600 h-full w-full transition-all duration-1000"></div>
+            </div>
+        </div>
+
+        <!-- System Controls & Mode -->
+        <div class="flex items-center space-x-3 text-xs">
+            <div class="hidden sm:block text-right">
+                <span class="block text-slate-400">DIFICULTAD</span>
+                <span id="difficulty-badge" class="font-bold text-emerald-400 uppercase">LICENCIATURA</span>
+            </div>
+            <button id="btn-sound-toggle" class="bg-slate-800 hover:bg-slate-700 text-slate-300 p-2 rounded-lg border border-slate-700 transition" title="Activar/Desactivar Audio">
+                <i class="fa-solid fa-volume-high text-emerald-400" id="sound-icon"></i>
+            </button>
+            <button id="btn-restart" class="bg-red-950/80 hover:bg-red-900 text-red-300 px-3 py-2 rounded-lg border border-red-800 font-orbitron text-xs transition flex items-center gap-1">
+                <i class="fa-solid fa-rotate-right"></i> REINICIAR
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-2 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 relative z-10">
+        
+        <!-- CANVAS & LAB SCENE AREA (Lg: 8 cols) -->
+        <div class="lg:col-span-8 flex flex-col space-y-2">
+            <!-- Room Navigation Bar -->
+            <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2 px-3 flex justify-between items-center text-xs font-orbitron">
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-500">UBICACIÓN:</span>
+                    <span id="room-title-display" class="text-emerald-300 font-bold">HABITACIÓN I: Bóveda de Reactivos Específicos</span>
+                </div>
+                <div class="text-slate-400">
+                    RUTA: <span id="route-display" class="text-amber-400 font-bold">ALMACÉN A</span>
+                </div>
+            </div>
+
+            <!-- Canvas Container -->
+            <div class="relative bg-black rounded-xl border border-emerald-900/60 overflow-hidden shadow-2xl box-glow-toxic aspect-video w-full flex items-center justify-center">
+                <canvas id="gameCanvas" width="960" height="540" class="w-full h-full object-contain cursor-pointer"></canvas>
+                
+                <!-- Overlay Message / Instructions Banner -->
+                <div id="canvas-prompt" class="absolute bottom-3 left-3 right-3 bg-slate-900/90 border border-emerald-500/50 p-2.5 rounded-lg backdrop-blur text-xs flex items-center justify-between text-emerald-200">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-hand-pointer text-amber-400 animate-bounce"></i>
+                        <span id="prompt-text">Inspecciona el laboratorio con tu cursor. Haz clic en objetos resaltados para buscar herramientas o acertijos.</span>
+                    </div>
+                    <button id="btn-quick-pesticide" onclick="game.inspectCurrentRoomPuzzle()" class="bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold font-orbitron px-3 py-1 rounded text-xs transition">
+                        EXAMINAR PUERTA
+                    </button>
+                </div>
+            </div>
+
+            <!-- S.A.M.A.E.L Voice Terminal Monitor -->
+            <div class="bg-slate-900/90 border border-emerald-800/80 rounded-xl p-3 flex flex-col md:flex-row items-start md:items-center gap-3">
+                <div class="flex items-center gap-2 w-full md:w-auto">
+                    <div class="w-9 h-9 rounded-full bg-slate-950 border border-emerald-500 flex items-center justify-center relative">
+                        <i class="fa-solid fa-microchip text-emerald-400 text-lg"></i>
+                        <span class="absolute -top-1 -right-1 flex h-3 w-3">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                        </span>
+                    </div>
+                    <div>
+                        <span class="font-orbitron text-xs font-bold text-emerald-400 block">S.A.M.A.E.L. IA</span>
+                        <span id="speech-status" class="text-[10px] text-slate-500 font-code">TRANSMITIENDO...</span>
+                    </div>
+                </div>
+
+                <!-- Subtitle / Text Stream -->
+                <div class="flex-1 bg-slate-950/80 border border-slate-800 rounded-lg p-2.5 px-3 min-h-[46px] flex items-center">
+                    <p id="samael-subtitles" class="text-xs text-emerald-300 font-code leading-relaxed">
+                        "Te observo, novato... Supera las pruebas de oxidación o esta sala se convertirá en tu sarcófago químico."
+                    </p>
+                </div>
+
+                <!-- Voice Hint Request Button -->
+                <button id="btn-request-hint" class="w-full md:w-auto bg-amber-950/70 hover:bg-amber-900 border border-amber-600/60 text-amber-300 text-xs font-orbitron font-bold px-3 py-2.5 rounded-lg transition flex items-center justify-center gap-2 shrink-0">
+                    <i class="fa-solid fa-lightbulb"></i> PEDIR PISTA (<span id="hints-left-count">∞</span>)
+                </button>
+            </div>
+        </div>
+
+        <!-- SIDE PANEL: INVENTORY & QUICK TOOLS (Lg: 4 cols) -->
+        <div class="lg:col-span-4 flex flex-col space-y-4">
+            
+            <!-- Quick Tools / Lab Notes -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 flex flex-col space-y-3">
+                <h3 class="font-orbitron text-sm font-bold text-slate-300 flex items-center justify-between border-b border-slate-800 pb-2">
+                    <span><i class="fa-solid fa-toolbox text-emerald-400 mr-2"></i>INVENTARIO & HERRAMIENTAS</span>
+                    <span class="text-[10px] text-slate-500" id="item-count">0 / 4 ITEMS</span>
+                </h3>
+
+                <!-- Inventory Grid -->
+                <div id="inventory-grid" class="grid grid-cols-2 gap-2">
+                    <!-- Dynamic inventory slots rendered via JS -->
+                </div>
+            </div>
+
+            <!-- Reference Tools Quick Launcher -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 flex flex-col space-y-3">
+                <h3 class="font-orbitron text-sm font-bold text-slate-300 border-b border-slate-800 pb-2">
+                    <i class="fa-solid fa-book-skull text-amber-400 mr-2"></i>RECURSOS ANALÍTICOS
+                </h3>
+                <div class="grid grid-cols-1 gap-2">
+                    <button id="btn-open-ptable" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 p-2.5 rounded-lg border border-slate-700 text-xs font-orbitron flex items-center justify-between transition">
+                        <span><i class="fa-solid fa-table-cells mr-2 text-emerald-400"></i> Tabla Periódica Reducida</span>
+                        <i class="fa-solid fa-chevron-right text-slate-500"></i>
+                    </button>
+                    <button id="btn-open-redox-rules" class="bg-slate-800 hover:bg-slate-700 text-amber-300 p-2.5 rounded-lg border border-slate-700 text-xs font-orbitron flex items-center justify-between transition">
+                        <span><i class="fa-solid fa-book-bookmark mr-2 text-amber-400"></i> Reglas de Asignación Redox</span>
+                        <i class="fa-solid fa-chevron-right text-slate-500"></i>
+                    </button>
+                    <button id="btn-open-calc" class="bg-slate-800 hover:bg-slate-700 text-sky-300 p-2.5 rounded-lg border border-slate-700 text-xs font-orbitron flex items-center justify-between transition">
+                        <span><i class="fa-solid fa-calculator mr-2 text-sky-400"></i> Calculadora de Masas Molares</span>
+                        <i class="fa-solid fa-chevron-right text-slate-500"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Puzzle Progression Checklist -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 flex flex-col space-y-2 flex-1 justify-between">
+                <div>
+                    <h3 class="font-orbitron text-xs font-bold text-slate-400 border-b border-slate-800 pb-2 mb-2">
+                        PROTOCOLO DE DESBLOQUEO
+                    </h3>
+                    <ul class="space-y-2 text-xs font-code">
+                        <li id="step-1" class="flex items-center gap-2 text-emerald-400 font-bold">
+                            <i class="fa-regular fa-square-check"></i> 1. Estados de Oxidación
+                        </li>
+                        <li id="step-2" class="flex items-center gap-2 text-slate-500">
+                            <i class="fa-regular fa-square"></i> 2. Balanceo Redox (Ion-Electrón)
+                        </li>
+                        <li id="step-3" class="flex items-center gap-2 text-slate-500">
+                            <i class="fa-regular fa-square"></i> 3. Reactivo Limitante & Exceso
+                        </li>
+                        <li id="step-4" class="flex items-center gap-2 text-slate-500">
+                            <i class="fa-regular fa-square"></i> 4. Rendimiento & Composición Final
+                        </li>
+                    </ul>
+                </div>
+                <div class="p-2.5 bg-slate-950 rounded border border-emerald-950 text-[11px] text-slate-400 leading-tight">
+                    <i class="fa-solid fa-circle-info text-emerald-500 mr-1"></i> Resuelve los problemas con precisión analítica para obtener las claves numéricas de salida.
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- MODAL OVERLAYS CONTAINER -->
+
+    <!-- 1. START GAME / DIFFICULTY SELECTION MODAL -->
+    <div id="modal-start" class="fixed inset-0 bg-slate-950/95 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-emerald-600/80 rounded-2xl max-w-xl w-full p-6 shadow-2xl box-glow-toxic flex flex-col space-y-5">
+            <div class="text-center space-y-2">
+                <i class="fa-solid fa-flask-vial text-5xl text-emerald-400 animate-pulse"></i>
+                <h2 class="font-orbitron font-extrabold text-2xl md:text-3xl text-emerald-400 tracking-wide glow-toxic">S.A.M.A.E.L.</h2>
+                <p class="text-xs text-emerald-300 uppercase tracking-widest font-bold">Escape Room Química Redox - Nivel Licenciatura</p>
+            </div>
+
+            <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 text-xs leading-relaxed space-y-2 text-slate-300">
+                <p>Te has despertado atrapado en las profundidades del laboratorio abandonado de investigación fisicoquímica. Una falla en los contenedores está liberando gas ácido mortal.</p>
+                <p class="text-amber-300 font-bold"><i class="fa-solid fa-triangle-exclamation mr-1"></i> La IA de seguridad S.A.M.A.E.L. ha sellado las 4 habitaciones. Tu única opción para sobrevivir es resolver los acertijos estequiométricos y balancear las ecuaciones de oxidación-reducción antes de que el gas sature el ambiente.</p>
+            </div>
+
+            <!-- Difficulty Selector -->
+            <div class="space-y-3">
+                <label class="block font-orbitron text-xs font-bold text-slate-300 uppercase">Selecciona Nivel de Exigencia Académica:</label>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <button onclick="game.startGame('normal')" class="bg-slate-800 hover:bg-emerald-950 border-2 border-emerald-600 text-left p-3.5 rounded-xl transition group">
+                        <span class="font-orbitron font-bold text-emerald-400 block text-sm group-hover:glow-toxic">ESTUDIANTE (NORMAL)</span>
+                        <span class="text-[11px] text-slate-400 block mt-1">10 minutos. Pistas ilimitadas de S.A.M.A.E.L. Tolerancia de redondeo moderada (±1%).</span>
+                    </button>
+
+                    <button onclick="game.startGame('hardcore')" class="bg-slate-800 hover:bg-red-950 border-2 border-red-800 text-left p-3.5 rounded-xl transition group">
+                        <span class="font-orbitron font-bold text-red-400 block text-sm group-hover:glow-red">DR. FRANKENSTEIN (HARD)</span>
+                        <span class="text-[11px] text-slate-400 block mt-1">6 minutos. Solo 2 pistas. Cifras significativas estrictas. Gas ataca más rápido.</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="text-center pt-2">
+                <p class="text-[10px] text-slate-500">Asegúrate de activar el audio para la experiencia de síntesis de voz interactiva.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. ROUTE BRANCHING SELECTOR MODAL -->
+    <div id="modal-route" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-amber-500/80 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center gap-3 border-b border-slate-800 pb-3">
+                <i class="fa-solid fa-code-fork text-2xl text-amber-400"></i>
+                <div>
+                    <h3 class="font-orbitron font-bold text-lg text-amber-400">BIFURCACIÓN DE PASILLO</h3>
+                    <p class="text-xs text-slate-400">Elige la ruta para avanzar a la siguiente habitación.</p>
+                </div>
+            </div>
+
+            <p id="route-description-text" class="text-xs text-slate-300">
+                Ambas rutas contienen diferentes reactivos y sistemas de neutralización química.
+            </p>
+
+            <div class="grid grid-cols-1 gap-3" id="route-buttons-container">
+                <!-- Dynamically filled with route options -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. PUZZLE INTERACTION MODAL (DYNAMIC FOR ROOMS 1-4) -->
+    <div id="modal-puzzle" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-40 hidden flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-slate-900 border-2 border-emerald-500/80 rounded-2xl max-w-2xl w-full p-5 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+            
+            <!-- Header -->
+            <div class="flex justify-between items-start border-b border-slate-800 pb-3">
+                <div>
+                    <span id="puzzle-room-tag" class="text-[10px] font-orbitron bg-emerald-950 border border-emerald-700 text-emerald-300 px-2 py-0.5 rounded uppercase">HABITACIÓN I</span>
+                    <h3 id="puzzle-title" class="font-orbitron font-bold text-base sm:text-lg text-emerald-400 mt-1">Terminal de Acceso a Bóveda</h3>
+                </div>
+                <button onclick="game.closePuzzleModal()" class="text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+
+            <!-- Question Statement & Context -->
+            <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 text-xs sm:text-sm space-y-3">
+                <div id="puzzle-statement" class="text-slate-200 font-code leading-relaxed">
+                    <!-- Dynamic statement inserted here -->
+                </div>
+            </div>
+
+            <!-- Puzzle Form / Answer Inputs Container -->
+            <div id="puzzle-input-container" class="space-y-3 bg-slate-950/60 p-4 rounded-xl border border-slate-800">
+                <!-- Form fields injected dynamically depending on puzzle type -->
+            </div>
+
+            <!-- Submit & Action Buttons -->
+            <div class="flex items-center justify-between pt-2">
+                <button onclick="game.requestVoiceHint()" class="text-amber-400 hover:text-amber-300 text-xs font-orbitron flex items-center gap-1.5">
+                    <i class="fa-solid fa-brain"></i> Pedir Pista de Voz
+                </button>
+
+                <div class="flex gap-2">
+                    <button onclick="game.closePuzzleModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-orbitron rounded-lg transition">
+                        CANCELAR
+                    </button>
+                    <button id="btn-submit-puzzle" onclick="game.submitPuzzleAnswer()" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-orbitron font-bold text-xs rounded-lg shadow-lg transition">
+                        VALIDAR RESPUESTA
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. PERIODIC TABLE & REFERENCE GUIDE MODAL -->
+    <div id="modal-reference" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-emerald-600 rounded-2xl max-w-3xl w-full p-5 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                <h3 id="reference-modal-title" class="font-orbitron font-bold text-emerald-400">Tabla Periódica & Datos Masas Molares</h3>
+                <button onclick="document.getElementById('modal-reference').classList.add('hidden')" class="text-slate-400 hover:text-white">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+            
+            <div id="reference-modal-content" class="text-xs space-y-3 font-code">
+                <!-- Content injected via JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. GAME OVER / ESCAPE SUCCESS MODAL -->
+    <div id="modal-gameover" class="fixed inset-0 bg-slate-950/95 backdrop-blur-lg z-50 hidden flex items-center justify-center p-4">
+        <div id="gameover-card" class="bg-slate-900 border-2 rounded-2xl max-w-lg w-full p-6 shadow-2xl text-center space-y-5">
+            <div id="gameover-icon-container">
+                <!-- Dynamic Icon -->
+            </div>
+            <h2 id="gameover-title" class="font-orbitron font-extrabold text-2xl tracking-wide">
+                <!-- Title -->
+            </h2>
+            <div id="gameover-body" class="bg-slate-950 p-4 rounded-xl border border-slate-800 text-xs space-y-2 text-slate-300 text-left">
+                <!-- Summary -->
+            </div>
+
+            <!-- Final Academic Evaluation -->
+            <div class="bg-slate-950/80 p-3 rounded-lg border border-slate-800 text-left text-xs space-y-1">
+                <span class="font-orbitron font-bold text-amber-400 block text-[11px]">REPORTE DE EVALUACIÓN REDOX:</span>
+                <p id="eval-accuracy" class="text-slate-300">Precisión Teórica: --%</p>
+                <p id="eval-time" class="text-slate-300">Tiempo de Escape: --:--</p>
+                <p id="eval-mastery" class="text-emerald-400 font-bold">Nivel Alcanzado: --</p>
+            </div>
+
+            <button onclick="location.reload()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-orbitron font-bold py-3 rounded-xl shadow-lg transition">
+                JUGAR DE NUEVO
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * SoundSynthesizer - Custom procedural Web Audio sound generator for horror/sci-fi effects
+         */
+        class SoundSynthesizer {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioCtx();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playHeartbeat() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(60, now);
+                osc.frequency.exponentialRampToValueAtTime(30, now + 0.15);
+
+                gain.gain.setValueAtTime(0.6, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.2);
+            }
+
+            playAlarm() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(800, now);
+                osc.frequency.linearRampToValueAtTime(400, now + 0.3);
+
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.3);
+            }
+
+            playExplosion() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                
+                // Buffer noise
+                const bufferSize = this.ctx.sampleRate * 0.5;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(800, now);
+                filter.frequency.exponentialRampToValueAtTime(50, now + 0.5);
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.7, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                noise.start(now);
+                noise.stop(now + 0.5);
+            }
+
+            playSuccess() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const freqs = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+                
+                freqs.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+
+                    gain.gain.setValueAtTime(0.2, now + idx * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.3);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(now + idx * 0.08);
+                    osc.stop(now + idx * 0.08 + 0.3);
+                });
+            }
+
+            playFailure() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.linearRampToValueAtTime(90, now + 0.4);
+
+                gain.gain.setValueAtTime(0.4, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.4);
+            }
+        }
+
+        /**
+         * VoiceAssistant - Wraps Web Speech API for S.A.M.A.E.L. creepy voice
+         */
+        class VoiceAssistant {
+            constructor() {
+                this.synth = window.speechSynthesis || null;
+                this.voice = null;
+                this.isSpeaking = false;
+                this.initVoices();
+            }
+
+            initVoices() {
+                if (!this.synth) return;
+                const load = () => {
+                    const voices = this.synth.getVoices();
+                    // Prefer Spanish voice (es-ES, es-MX)
+                    this.voice = voices.find(v => v.lang.startsWith('es') && v.name.includes('Google')) ||
+                                 voices.find(v => v.lang.startsWith('es')) ||
+                                 voices[0] || null;
+                };
+                load();
+                if (speechSynthesis.onvoiceschanged !== undefined) {
+                    speechSynthesis.onvoiceschanged = load;
+                }
+            }
+
+            speak(text, onEndCallback = null) {
+                // Update subtitle GUI
+                const subEl = document.getElementById('samael-subtitles');
+                const statusEl = document.getElementById('speech-status');
+                
+                if (subEl) {
+                    subEl.innerText = `"${text}"`;
+                    subEl.classList.add('pulse-sub');
+                }
+                if (statusEl) statusEl.innerText = "HABLANDO...";
+
+                if (!this.synth) {
+                    if (onEndCallback) onEndCallback();
+                    return;
+                }
+
+                this.synth.cancel(); // Stop ongoing speech
+
+                const utterance = new SpeechSynthesisUtterance(text);
+                if (this.voice) utterance.voice = this.voice;
+                utterance.pitch = 0.65; // Creepy deep pitch
+                utterance.rate = 0.95;  // Slightly sinister slow rate
+
+                utterance.onstart = () => {
+                    this.isSpeaking = true;
+                };
+
+                utterance.onend = () => {
+                    this.isSpeaking = false;
+                    if (subEl) subEl.classList.remove('pulse-sub');
+                    if (statusEl) statusEl.innerText = "EN ESPERA";
+                    if (onEndCallback) onEndCallback();
+                };
+
+                utterance.onerror = () => {
+                    this.isSpeaking = false;
+                    if (subEl) subEl.classList.remove('pulse-sub');
+                    if (statusEl) statusEl.innerText = "ERROR AUDITIVO";
+                };
+
+                this.synth.speak(utterance);
+            }
+
+            stop() {
+                if (this.synth) this.synth.cancel();
+                this.isSpeaking = false;
+            }
+        }
+
+        /**
+         * ChemistryEngine - Handles random problem generation, redox calculations & tolerances
+         */
+        class ChemistryEngine {
+            constructor() {
+                // Molar Mass Table (g/mol)
+                this.molarMasses = {
+                    'H': 1.008, 'C': 12.011, 'N': 14.007, 'O': 15.999, 'Na': 22.990,
+                    'Mg': 24.305, 'S': 32.06, 'Cl': 35.45, 'K': 39.098, 'Cr': 51.996,
+                    'Mn': 54.938, 'Fe': 55.845, 'Cu': 63.546, 'I': 126.90, 'Ba': 137.33
+                };
+            }
+
+            getMolarMass(formula) {
+                // Simple parser for standard compounds used in game
+                const map = {
+                    'KMnO4': 158.03,
+                    'FeSO4': 151.91,
+                    'H2SO4': 98.07,
+                    'K2Cr2O7': 294.18,
+                    'Na2S2O3': 158.11,
+                    'I2': 253.80,
+                    'NaI': 149.89,
+                    'Fe2(SO4)3': 399.88,
+                    'MnSO4': 151.00,
+                    'Cr2(SO4)3': 392.18,
+                    'K2SO4': 174.26,
+                    'Na2S4O6': 270.24,
+                    'H2O': 18.015,
+                    'HNO3': 63.01,
+                    'NO2': 46.01,
+                    'Cu': 63.55,
+                    'Cu(NO3)2': 187.56
+                };
+                return map[formula] || 100.0;
+            }
+
+            generateRoom1Puzzle() {
+                // Room 1: Oxidation States
+                const pool = [
+                    { species: "Cr₂O₇²⁻", atom: "Cromo (Cr)", ans: 6, hint: "Recuerda que el oxígeno suele actuar con -2 y la suma total de cargas debe ser igual a -2." },
+                    { species: "KMnO₄", atom: "Manganeso (Mn)", ans: 7, hint: "El potasio es un metal alcalino (+1) y cada oxígeno es -2. La molécula es neutra." },
+                    { species: "S₂O₃²⁻", atom: "Azufre (S)", ans: 2, hint: "3 oxígenos aportan -6. Para dejar una carga neta de -2, los 2 azufres deben sumar +4." },
+                    { species: "Fe(NO₃)₃", atom: "Hierro (Fe)", ans: 3, hint: "El anión nitrato NO₃⁻ tiene carga -1. Al haber tres nitratos, el hierro compensa con +3." },
+                    { species: "VO₃⁻", atom: "Vanadio (V)", ans: 5, hint: "Tres oxígenos aportan -6. La suma debe dar -1 para el anión vanadato." }
+                ];
+                // Select 2 random species
+                const shuffled = [...pool].sort(() => 0.5 - Math.random());
+                const item1 = shuffled[0];
+                const item2 = shuffled[1];
+
+                return {
+                    id: 1,
+                    title: "Bóveda de Estado de Oxidación",
+                    items: [item1, item2],
+                    statement: `Para desactivar el cerrojo neumático, determina el número de oxidación del elemento clave en las siguientes especies:<br><br>
+                    1. <b>${item1.atom}</b> en <b>${item1.species}</b><br>
+                    2. <b>${item2.atom}</b> en <b>${item2.species}</b><br><br>
+                    El código numérico de desbloqueo consta de la combinación directa de ambos números de oxidación (ej. si da 6 y 7, introduce <b>67</b>).`,
+                    correctCode: `${item1.ans}${item2.ans}`,
+                    hints: [item1.hint, item2.hint]
+                };
+            }
+
+            generateRoom2Puzzle(route) {
+                // Room 2: Redox Reaction Balancing via Oxidation State / Ion-Electron
+                let reactionData;
+                if (route === 'A') {
+                    // Permanganatometry in acidic medium: KMnO4 + FeSO4 + H2SO4 -> MnSO4 + Fe2(SO4)3 + K2SO4 + H2O
+                    reactionData = {
+                        name: "Valoración Permanganantométrica de Hierro(II)",
+                        equation: "a KMnO₄ + b FeSO₄ + c H₂SO₄ → d MnSO₄ + e Fe₂(SO₄)₃ + f K₂SO₄ + g H₂O",
+                        coeffs: { a: 2, b: 10, c: 8, d: 2, e: 5, f: 1, g: 8 },
+                        oxidized: "Fe²⁺ (en FeSO₄)",
+                        reduced: "Mn⁷⁺ (en KMnO₄)",
+                        oxidizingAgent: "KMnO4",
+                        reducingAgent: "FeSO4",
+                        electronsTransferred: 10,
+                        hint: "El Mn reduce de +7 a +2 (gana 5e⁻). El Fe se oxida de +2 a +3 (pierde 1e⁻). Multiplica la semirreacción del Fe por 5 y la del Mn por 1 (o por 2 para dar Fe₂)."
+                    };
+                } else {
+                    // Dichromatometry in acidic medium: K2Cr2O7 + Na2S2O3 + H2SO4 ... -> Cr2(SO4)3
+                    reactionData = {
+                        name: "Oxidación por Dicromato en Medio Ácido",
+                        equation: "a K₂Cr₂O₇ + b Na₂S₂O₃ + c H₂SO₄ → d Cr₂(SO₄)₃ + e Na₂S₄O₆ + f K₂SO₄ + g H₂O",
+                        coeffs: { a: 1, b: 6, c: 7, d: 1, e: 3, f: 1, g: 7 },
+                        oxidized: "S (en Na₂S₂O₃)",
+                        reduced: "Cr (en K₂Cr₂O₇)",
+                        oxidizingAgent: "K2Cr2O7",
+                        reducingAgent: "Na2S2O3",
+                        electronsTransferred: 6,
+                        hint: "El dicromato (Cr₂O₇²⁻) reduce de +6 a +3 consumiendo 6 electrones por unidad. El tiosulfato pasa a tetrationato perdiendo 1 e- por azufre."
+                    };
+                }
+
+                return {
+                    id: 2,
+                    title: reactionData.name,
+                    statement: `Dispensador de Agente Neutralizante.<br>Equilibra la siguiente reacción de oxidación-reducción en medio ácido:<br><br>
+                    <div class="text-amber-300 font-bold text-center my-2">${reactionData.equation}</div>
+                    Indica los coeficientes estequiométricos enteros mínimos <b>(a, b, c)</b> para los reactivos iniciales y el número total de electrones transferidos en el proceso global.`,
+                    data: reactionData
+                };
+            }
+
+            generateRoom3Puzzle(route) {
+                // Room 3: Limiting Reactant & Excess
+                const mass1 = Math.floor(Math.random() * 30) + 20; // 20 - 50g
+                const mass2 = Math.floor(Math.random() * 60) + 80; // 80 - 140g
+
+                // Reaction: 2 KMnO4 + 10 FeSO4 + 8 H2SO4 -> ...
+                // Molar masses: KMnO4 = 158.03 g/mol, FeSO4 = 151.91 g/mol
+                const molesKMnO4 = mass1 / 158.03;
+                const molesFeSO4 = mass2 / 151.91;
+
+                // Stoichiometric ratio: 2 mol KMnO4 require 10 mol FeSO4 (Ratio = 1 : 5)
+                const requiredFeSO4 = molesKMnO4 * 5;
+                let limiting, excess, remainingExcessGrams;
+
+                if (molesFeSO4 < requiredFeSO4) {
+                    limiting = "FeSO4";
+                    excess = "KMnO4";
+                    const usedKMnO4Moles = molesFeSO4 / 5;
+                    const remKMnO4Moles = molesKMnO4 - usedKMnO4Moles;
+                    remainingExcessGrams = remKMnO4Moles * 158.03;
+                } else {
+                    limiting = "KMnO4";
+                    excess = "FeSO4";
+                    const remFeSO4Moles = molesFeSO4 - requiredFeSO4;
+                    remainingExcessGrams = remFeSO4Moles * 151.91;
+                }
+
+                return {
+                    id: 3,
+                    title: "Tanque de Neutralización - Reactivo Limitante",
+                    statement: `Para neutralizar la fuga ácida, se introducen <b>${mass1} g de KMnO₄</b> y <b>${mass2} g de FeSO₄</b> en presencia de H₂SO₄ en exceso.<br>
+                    Reacción balanceada: <span class="text-emerald-300 font-bold">2 KMnO₄ + 10 FeSO₄ + 8 H₂SO₄ → 2 MnSO₄ + 5 Fe₂(SO₄)₃ + K₂SO₄ + 8 H₂O</span><br><br>
+                    Calcula cuál es el <b>Reactivo Limitante</b> y la <b>masa restante (en gramos)</b> del reactivo en exceso que queda sin reaccionar.`,
+                    mass1, mass2,
+                    limitingCorrect: limiting,
+                    remainingGramsCorrect: remainingExcessGrams.toFixed(2),
+                    hint: `Calcula los moles iniciales dividiendo las masas entre sus pesos molares (KMnO₄ = 158.03 g/mol, FeSO₄ = 151.91 g/mol). Compara la relación molar molar real con la relación teórica 2:10 (es decir, 1 a 5).`
+                };
+            }
+
+            generateRoom4Puzzle() {
+                // Room 4: Yield, Product Mass & Mass Percentage
+                const massCu = (Math.random() * 15 + 10).toFixed(1); // 10.0 - 25.0g Cu
+                const yieldPercent = Math.floor(Math.random() * 15) + 80; // 80% - 94% yield
+                
+                // Reaction: Cu + 4 HNO3 -> Cu(NO3)2 + 2 NO2 + 2 H2O
+                // MW Cu = 63.55 g/mol, MW Cu(NO3)2 = 187.56 g/mol
+                const molesCu = massCu / 63.55;
+                const theoreticalMolesCuNO3 = molesCu; // 1:1 ratio
+                const theoreticalMassCuNO3 = theoreticalMolesCuNO3 * 187.56;
+                const actualMassCuNO3 = theoreticalMassCuNO3 * (yieldPercent / 100);
+
+                return {
+                    id: 4,
+                    title: "Cápsula Final de Escape - Rendimiento y Masa",
+                    statement: `Para activar la secuencia de ignición del elevador de rescate, debes oxidar <b>${massCu} g de Cobre metálico (Cu)</b> con ácido nítrico concentrado en exceso.<br>
+                    Reacción: <span class="text-amber-300 font-bold">Cu + 4 HNO₃ → Cu(NO₃)₂ + 2 NO₂ + 2 H₂O</span><br><br>
+                    Sabiendo que la reacción tiene un <b>rendimiento del ${yieldPercent}%</b>:<br>
+                    1. Calcula la <b>Masa Teórica</b> de Cu(NO₃)₂ (g).<br>
+                    2. Calcula la <b>Masa Real obtenida</b> de Cu(NO₃)₂ (g).<br>
+                    <i>(Datos de masa molar: Cu = 63.55 g/mol, Cu(NO₃)₂ = 187.56 g/mol)</i>`,
+                    massCu: parseFloat(massCu),
+                    yieldPercent,
+                    theoreticalMass: theoreticalMassCuNO3.toFixed(2),
+                    actualMass: actualMassCuNO3.toFixed(2),
+                    hint: `1 mol de Cu produce 1 mol de Cu(NO₃)₂. Convierte los ${massCu} g de Cu a moles dividiendo entre 63.55. Luego multiplica por 187.56 para obtener la masa teórica. Multiplica por ${yieldPercent/100} para la masa real.`
+                };
+            }
+        }
+
+        /**
+         * CanvasEngine - Handles room drawing, animated particles, flickering lighting, interactive hot-spots
+         */
+        class CanvasEngine {
+            constructor(canvasId) {
+                this.canvas = document.getElementById(canvasId);
+                this.ctx = this.canvas.getContext('2d');
+                this.particles = [];
+                this.flicker = 1.0;
+                this.hotspots = [];
+                this.hoveredHotspot = null;
+
+                // Init acid particles
+                for (let i = 0; i < 40; i++) {
+                    this.particles.push({
+                        x: Math.random() * this.canvas.width,
+                        y: Math.random() * this.canvas.height,
+                        radius: Math.random() * 3 + 1,
+                        vx: (Math.random() - 0.5) * 0.8,
+                        vy: -Math.random() * 0.6 - 0.2,
+                        alpha: Math.random() * 0.5 + 0.2
+                    });
+                }
+
+                this.bindEvents();
+            }
+
+            bindEvents() {
+                this.canvas.addEventListener('mousemove', (e) => {
+                    const rect = this.canvas.getBoundingClientRect();
+                    const scaleX = this.canvas.width / rect.width;
+                    const scaleY = this.canvas.height / rect.height;
+                    const mx = (e.clientX - rect.left) * scaleX;
+                    const my = (e.clientY - rect.top) * scaleY;
+
+                    this.hoveredHotspot = null;
+                    for (const hs of this.hotspots) {
+                        if (mx >= hs.x && mx <= hs.x + hs.w && my >= hs.y && my <= hs.y + hs.h) {
+                            this.hoveredHotspot = hs;
+                            break;
+                        }
+                    }
+                    this.canvas.style.cursor = this.hoveredHotspot ? 'pointer' : 'default';
+                });
+
+                this.canvas.addEventListener('click', () => {
+                    if (this.hoveredHotspot && this.hoveredHotspot.action) {
+                        this.hoveredHotspot.action();
+                    }
+                });
+            }
+
+            render(roomNumber, difficulty, gameTime) {
+                const ctx = this.ctx;
+                const w = this.canvas.width;
+                const h = this.canvas.height;
+
+                // 1. Dark Lab Background
+                ctx.fillStyle = '#050811';
+                ctx.fillRect(0, 0, w, h);
+
+                // Flickering Light Effect
+                this.flicker = 0.85 + Math.random() * 0.25;
+
+                // 2. Draw Lab Environment (Wall, Floor, Tiles)
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(0, 0, w, h * 0.7); // Wall
+                ctx.fillStyle = '#020617';
+                ctx.fillRect(0, h * 0.7, w, h * 0.3); // Floor
+
+                // Perspective Floor Lines
+                ctx.strokeStyle = '#1e293b';
+                ctx.lineWidth = 2;
+                for (let x = 0; x <= w; x += 80) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, h * 0.7);
+                    ctx.lineTo(w / 2 + (x - w / 2) * 1.8, h);
+                    ctx.stroke();
+                }
+
+                // 3. Room Specific Background Props & Furniture
+                this.drawLabEquipment(ctx, roomNumber, w, h);
+
+                // 4. Render Acid Fog / Particles
+                ctx.fillStyle = 'rgba(16, 185, 129, 0.15)';
+                for (const p of this.particles) {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    if (p.y < 0) p.y = h;
+                    if (p.x < 0) p.x = w;
+                    if (p.x > w) p.x = 0;
+
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // 5. Draw Atmospheric Shadow / Darkness Vignette
+                const gradient = ctx.createRadialGradient(w / 2, h / 2, w * 0.2, w / 2, h / 2, w * 0.65);
+                gradient.addColorStop(0, 'rgba(0,0,0,0)');
+                gradient.addColorStop(1, `rgba(4, 10, 8, ${0.75 * this.flicker})`);
+                ctx.fillStyle = gradient;
+                ctx.fillRect(0, 0, w, h);
+
+                // 6. Draw Hotspots and Hover Glows
+                for (const hs of this.hotspots) {
+                    if (this.hoveredHotspot === hs) {
+                        ctx.strokeStyle = '#10b981';
+                        ctx.lineWidth = 3;
+                        ctx.shadowColor = '#10b981';
+                        ctx.shadowBlur = 15;
+                        ctx.strokeRect(hs.x, hs.y, hs.w, hs.h);
+                        ctx.shadowBlur = 0;
+
+                        // Tooltip
+                        ctx.fillStyle = '#090d16';
+                        ctx.fillRect(hs.x, hs.y - 30, 160, 24);
+                        ctx.strokeStyle = '#059669';
+                        ctx.strokeRect(hs.x, hs.y - 30, 160, 24);
+                        ctx.fillStyle = '#34d399';
+                        ctx.font = '11px Orbitron';
+                        ctx.fillText(hs.label, hs.x + 8, hs.y - 14);
+                    }
+                }
+            }
+
+            drawLabEquipment(ctx, roomNum, w, h) {
+                // Background chemical rack
+                ctx.fillStyle = '#1e293b';
+                ctx.fillRect(80, h * 0.2, 220, 180);
+                ctx.strokeStyle = '#334155';
+                ctx.strokeRect(80, h * 0.2, 220, 180);
+
+                // Bubbling Flasks on desk
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(w * 0.4, h * 0.52, 280, 100); // Table
+
+                // Glassware
+                ctx.fillStyle = 'rgba(16, 185, 129, 0.6)';
+                ctx.beginPath();
+                ctx.arc(w * 0.48, h * 0.5, 25, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = 'rgba(245, 158, 11, 0.6)';
+                ctx.beginPath();
+                ctx.arc(w * 0.58, h * 0.48, 30, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Vault Door (Main Objective Hotspot area)
+                ctx.fillStyle = '#111827';
+                ctx.fillRect(w - 220, h * 0.15, 170, h * 0.55);
+                ctx.strokeStyle = '#059669';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(w - 220, h * 0.15, 170, h * 0.55);
+
+                // Keypad lock on door
+                ctx.fillStyle = '#020617';
+                ctx.fillRect(w - 200, h * 0.38, 35, 50);
+                ctx.fillStyle = '#10b981';
+                ctx.font = '10px Share Tech Mono';
+                ctx.fillText("LOCK", w - 196, h * 0.42);
+            }
+
+            setHotspots(list) {
+                this.hotspots = list;
+            }
+        }
+
+        /**
+         * Game Engine Core - Manages score, timer, inventory, sound, speech & rooms
+         */
+        class EscapeGame {
+            constructor() {
+                this.sound = new SoundSynthesizer();
+                this.voice = new VoiceAssistant();
+                this.chem = new ChemistryEngine();
+                this.canvasEngine = new CanvasEngine('gameCanvas');
+
+                this.difficulty = 'normal'; // 'normal' | 'hardcore'
+                this.timeRemaining = 600; // seconds
+                this.timerInterval = null;
+                this.currentRoom = 1;
+                this.chosenRoute = 'A'; // 'A' or 'B'
+                this.hintsLeft = Infinity;
+                
+                this.inventory = [];
+                this.currentPuzzleData = null;
+                this.errorsCount = 0;
+                this.startTime = 0;
+
+                this.bindUIEvents();
+            }
+
+            bindUIEvents() {
+                document.getElementById('btn-sound-toggle').addEventListener('click', () => {
+                    this.sound.enabled = !this.sound.enabled;
+                    const icon = document.getElementById('sound-icon');
+                    icon.className = this.sound.enabled ? "fa-solid fa-volume-high text-emerald-400" : "fa-solid fa-volume-xmark text-slate-500";
+                });
+
+                document.getElementById('btn-restart').addEventListener('click', () => {
+                    if (confirm("¿Seguro que deseas reiniciar el intento de escape?")) {
+                        location.reload();
+                    }
+                });
+
+                document.getElementById('btn-request-hint').addEventListener('click', () => {
+                    this.requestVoiceHint();
+                });
+
+                document.getElementById('btn-open-ptable').addEventListener('click', () => {
+                    this.showReferenceModal('Tabla Periódica & Pesos Molares', this.getPeriodicTableHTML());
+                });
+
+                document.getElementById('btn-open-redox-rules').addEventListener('click', () => {
+                    this.showReferenceModal('Reglas de Asignación de N.O.', this.getRedoxRulesHTML());
+                });
+
+                document.getElementById('btn-open-calc').addEventListener('click', () => {
+                    this.showReferenceModal('Calculadora Química Rápidas', this.getCalculatorHTML());
+                });
+            }
+
+            startGame(diff) {
+                this.difficulty = diff;
+                this.timeRemaining = diff === 'hardcore' ? 360 : 600;
+                this.hintsLeft = diff === 'hardcore' ? 2 : Infinity;
+                this.startTime = Date.now();
+
+                document.getElementById('difficulty-badge').innerText = diff.toUpperCase();
+                document.getElementById('hints-left-count').innerText = this.hintsLeft === Infinity ? '∞' : this.hintsLeft;
+                document.getElementById('modal-start').classList.add('hidden');
+
+                // Add initial tools to inventory
+                this.addInventoryItem('tabla', 'Tabla Periódica', 'fa-table-cells', 'Muestras de pesos atómicos estándar.');
+                this.addInventoryItem('transmisor', 'Transmisor S.A.M.A.E.L.', 'fa-radio', 'Enlace directo con la IA.');
+
+                this.setupRoom(1);
+                this.startTimer();
+
+                // Welcome Voice
+                this.voice.speak(`Iniciando secuencia de confinamiento. Nivel de dificultad ${diff}. Te quedan ${Math.floor(this.timeRemaining / 60)} minutos antes de la saturación ácida.`);
+            }
+
+            startTimer() {
+                if (this.timerInterval) clearInterval(this.timerInterval);
+                this.timerInterval = setInterval(() => {
+                    this.timeRemaining--;
+                    this.updateTimerGUI();
+
+                    // Play heartbeat sound when time is low
+                    if (this.timeRemaining < 120 && this.timeRemaining % 5 === 0) {
+                        this.sound.playHeartbeat();
+                    }
+
+                    if (this.timeRemaining <= 0) {
+                        this.gameOver(false, "El gas tóxico ha saturado completamente tus pulmones. Colapso biológico imminente.");
+                    }
+                }, 1000);
+            }
+
+            updateTimerGUI() {
+                const mins = Math.floor(this.timeRemaining / 60);
+                const secs = this.timeRemaining % 60;
+                document.getElementById('timer-display').innerText = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+
+                const totalMax = this.difficulty === 'hardcore' ? 360 : 600;
+                const percent = (this.timeRemaining / totalMax) * 100;
+                const bar = document.getElementById('gas-bar');
+                bar.style.width = `${percent}%`;
+            }
+
+            setupRoom(roomNum) {
+                this.currentRoom = roomNum;
+                const roomTitle = document.getElementById('room-title-display');
+                const promptText = document.getElementById('prompt-text');
+
+                // Canvas hotspots for current room
+                const canvasW = 960;
+                const canvasH = 540;
+
+                if (roomNum === 1) {
+                    roomTitle.innerText = "HABITACIÓN I: Bóveda de Reactivos";
+                    promptText.innerText = "Haz clic en la Terminal de la Puerta o el Estante de Reactivos para examinar los estados de oxidación.";
+                    
+                    this.canvasEngine.setHotspots([
+                        { x: canvasW - 220, y: canvasH * 0.15, w: 170, h: canvasH * 0.55, label: "Cerrojo Cerrojo", action: () => this.inspectCurrentRoomPuzzle() },
+                        { x: 80, y: canvasH * 0.2, w: 220, h: 180, label: "Estante de Muestras", action: () => this.findItemAction('pipeta', 'Pipeta de Calibración', 'fa-vial', 'Útil para medir volúmenes exactos.') }
+                    ]);
+
+                } else if (roomNum === 2) {
+                    roomTitle.innerText = "HABITACIÓN II: Dispensing Unit (Medio Ácido)";
+                    promptText.innerText = "Inspecciona el Dispensador de Reactivos para balancear la ecuación redox.";
+
+                    this.canvasEngine.setHotspots([
+                        { x: canvasW - 220, y: canvasH * 0.15, w: 170, h: canvasH * 0.55, label: "Panel Neutralizador", action: () => this.inspectCurrentRoomPuzzle() },
+                        { x: canvasW * 0.4, y: canvasH * 0.52, w: 280, h: 100, label: "Mesa de Titulación", action: () => this.findItemAction('papel', 'Papel Tornasol', 'fa-scroll', 'Muestra el grado de acidez.') }
+                    ]);
+
+                } else if (roomNum === 3) {
+                    roomTitle.innerText = "HABITACIÓN III: Sector de Neutralización Acida";
+                    promptText.innerText = "Examina el Vaso Reactor para calcular el Reactivo Limitante.";
+
+                    this.canvasEngine.setHotspots([
+                        { x: canvasW - 220, y: canvasH * 0.15, w: 170, h: canvasH * 0.55, label: "Reactor Principal", action: () => this.inspectCurrentRoomPuzzle() }
+                    ]);
+
+                } else if (roomNum === 4) {
+                    roomTitle.innerText = "HABITACIÓN IV: Bóveda de Escotilla de Escape";
+                    promptText.innerText = "Resuelve la masa teórica y rendimiento final para abrir la puerta hacia la libertad.";
+
+                    this.canvasEngine.setHotspots([
+                        { x: canvasW - 220, y: canvasH * 0.15, w: 170, h: canvasH * 0.55, label: "Cápsula de Ignición", action: () => this.inspectCurrentRoomPuzzle() }
+                    ]);
+                }
+
+                // Update Progress Checklist
+                for (let i = 1; i <= 4; i++) {
+                    const el = document.getElementById(`step-${i}`);
+                    if (i < roomNum) {
+                        el.className = "flex items-center gap-2 text-emerald-400 line-through opacity-80";
+                        el.innerHTML = `<i class="fa-solid fa-square-check"></i> ${el.innerText.substring(3)}`;
+                    } else if (i === roomNum) {
+                        el.className = "flex items-center gap-2 text-amber-400 font-bold";
+                        el.innerHTML = `<i class="fa-solid fa-square-pen"></i> ${el.innerText.substring(3)}`;
+                    }
+                }
+
+                // Start loop render
+                this.renderLoop();
+            }
+
+            renderLoop() {
+                this.canvasEngine.render(this.currentRoom, this.difficulty, this.timeRemaining);
+                requestAnimationFrame(() => this.renderLoop());
+            }
+
+            findItemAction(id, name, icon, desc) {
+                if (this.addInventoryItem(id, name, icon, desc)) {
+                    this.sound.playSuccess();
+                    this.voice.speak(`Has recogido: ${name}. ${desc}`);
+                }
+            }
+
+            addInventoryItem(id, name, icon, desc) {
+                if (this.inventory.find(i => i.id === id)) return false;
+                if (this.inventory.length >= 4) return false;
+
+                this.inventory.push({ id, name, icon, desc });
+                this.renderInventory();
+                return true;
+            }
+
+            renderInventory() {
+                const grid = document.getElementById('inventory-grid');
+                grid.innerHTML = '';
+                
+                this.inventory.forEach(item => {
+                    const slot = document.createElement('div');
+                    slot.className = "bg-slate-950 border border-emerald-800/80 p-2 rounded-lg flex items-center space-x-2 text-xs hover:border-emerald-500 transition cursor-pointer";
+                    slot.title = item.desc;
+                    slot.innerHTML = `
+                        <i class="fa-solid ${item.icon} text-emerald-400 text-sm"></i>
+                        <span class="truncate font-code text-[11px] text-slate-300">${item.name}</span>
+                    `;
+                    grid.appendChild(slot);
+                });
+
+                document.getElementById('item-count').innerText = `${this.inventory.length} / 4 ITEMS`;
+            }
+
+            inspectCurrentRoomPuzzle() {
+                const modal = document.getElementById('modal-puzzle');
+                const title = document.getElementById('puzzle-title');
+                const tag = document.getElementById('puzzle-room-tag');
+                const statement = document.getElementById('puzzle-statement');
+                const container = document.getElementById('puzzle-input-container');
+
+                modal.classList.remove('hidden');
+
+                if (this.currentRoom === 1) {
+                    tag.innerText = "HABITACIÓN I";
+                    const data = this.chem.generateRoom1Puzzle();
+                    this.currentPuzzleData = data;
+
+                    title.innerText = data.title;
+                    statement.innerHTML = data.statement;
+
+                    container.innerHTML = `
+                        <div class="flex flex-col space-y-2">
+                            <label class="text-xs font-orbitron text-emerald-400">Introduce el Código de 2 Dígitos:</label>
+                            <input type="text" id="p1-code" maxlength="4" placeholder="Ej. 67" class="p-2.5 rounded text-center text-lg font-bold font-code tracking-widest uppercase">
+                        </div>
+                    `;
+
+                } else if (this.currentRoom === 2) {
+                    tag.innerText = "HABITACIÓN II";
+                    const data = this.chem.generateRoom2Puzzle(this.chosenRoute);
+                    this.currentPuzzleData = data;
+
+                    title.innerText = data.title;
+                    statement.innerHTML = data.statement;
+
+                    container.innerHTML = `
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="text-[10px] font-orbitron text-slate-400">Coef. a:</label>
+                                <input type="number" id="p2-a" min="1" placeholder="a" class="w-full p-2 text-center rounded font-code">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-orbitron text-slate-400">Coef. b:</label>
+                                <input type="number" id="p2-b" min="1" placeholder="b" class="w-full p-2 text-center rounded font-code">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-orbitron text-slate-400">Coef. c:</label>
+                                <input type="number" id="p2-c" min="1" placeholder="c" class="w-full p-2 text-center rounded font-code">
+                            </div>
+                        </div>
+                        <div class="mt-2">
+                            <label class="text-[10px] font-orbitron text-amber-400">Electrones totales transferidos (e⁻):</label>
+                            <input type="number" id="p2-e" min="1" placeholder="e-" class="w-full p-2 text-center rounded font-code">
+                        </div>
+                    `;
+
+                } else if (this.currentRoom === 3) {
+                    tag.innerText = "HABITACIÓN III";
+                    const data = this.chem.generateRoom3Puzzle(this.chosenRoute);
+                    this.currentPuzzleData = data;
+
+                    title.innerText = data.title;
+                    statement.innerHTML = data.statement;
+
+                    container.innerHTML = `
+                        <div class="space-y-3">
+                            <div>
+                                <label class="text-xs font-orbitron text-slate-300 block mb-1">Selecciona el Reactivo Limitante:</label>
+                                <select id="p3-limiting" class="w-full p-2 rounded text-xs font-code">
+                                    <option value="">-- Seleccionar --</option>
+                                    <option value="KMnO4">KMnO₄ (Permanganato de Potasio)</option>
+                                    <option value="FeSO4">FeSO₄ (Sulfato de Hierro II)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-xs font-orbitron text-slate-300 block mb-1">Masa restante en exceso sin reaccionar (gramos):</label>
+                                <input type="number" step="0.01" id="p3-remaining" placeholder="Ej. 12.45" class="w-full p-2 rounded font-code text-sm">
+                            </div>
+                        </div>
+                    `;
+
+                } else if (this.currentRoom === 4) {
+                    tag.innerText = "HABITACIÓN IV";
+                    const data = this.chem.generateRoom4Puzzle();
+                    this.currentPuzzleData = data;
+
+                    title.innerText = data.title;
+                    statement.innerHTML = data.statement;
+
+                    container.innerHTML = `
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="text-xs font-orbitron text-slate-300 block mb-1">Masa Teórica Cu(NO₃)₂ (g):</label>
+                                <input type="number" step="0.01" id="p4-theo" placeholder="g teóricos" class="w-full p-2 rounded font-code text-sm">
+                            </div>
+                            <div>
+                                <label class="text-xs font-orbitron text-slate-300 block mb-1">Masa Real Obtenida (g):</label>
+                                <input type="number" step="0.01" id="p4-act" placeholder="g reales" class="w-full p-2 rounded font-code text-sm">
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+
+            closePuzzleModal() {
+                document.getElementById('modal-puzzle').classList.add('hidden');
+            }
+
+            submitPuzzleAnswer() {
+                if (this.currentRoom === 1) {
+                    const input = document.getElementById('p1-code').value.trim();
+                    if (input === this.currentPuzzleData.correctCode) {
+                        this.onPuzzleSuccess("Código aceptado. Cerrojo de bóveda liberado.");
+                    } else {
+                        this.onPuzzleFailure("Código incorrecto. Los estados de oxidación asignados no corresponden a la especie.");
+                    }
+
+                } else if (this.currentRoom === 2) {
+                    const a = parseInt(document.getElementById('p2-a').value) || 0;
+                    const b = parseInt(document.getElementById('p2-b').value) || 0;
+                    const c = parseInt(document.getElementById('p2-c').value) || 0;
+                    const e = parseInt(document.getElementById('p2-e').value) || 0;
+
+                    const expected = this.currentPuzzleData.data;
+                    if (a === expected.coeffs.a && b === expected.coeffs.b && c === expected.coeffs.c && e === expected.electronsTransferred) {
+                        this.onPuzzleSuccess("Reacción balanceada correctamente. Dispositivo de neutralización activo.");
+                    } else {
+                        this.onPuzzleFailure("Error en el balanceo redox. Revisa los electrones ganados/perdidos por especie.");
+                    }
+
+                } else if (this.currentRoom === 3) {
+                    const limiting = document.getElementById('p3-limiting').value;
+                    const remaining = parseFloat(document.getElementById('p3-remaining').value) || 0;
+
+                    const expectedLim = this.currentPuzzleData.limitingCorrect;
+                    const expectedRem = parseFloat(this.currentPuzzleData.remainingGramsCorrect);
+
+                    const tol = this.difficulty === 'hardcore' ? 0.02 : 0.05; // 2% vs 5% tolerance
+                    const isRemCorrect = Math.abs(remaining - expectedRem) / expectedRem <= tol;
+
+                    if (limiting === expectedLim && isRemCorrect) {
+                        this.onPuzzleSuccess("Cálculo de reactivo limitante exacto. Neutralización completada.");
+                    } else {
+                        this.onPuzzleFailure("Cálculo estequiométrico erróneo. Recuerda dividir la masa entre la masa molar para comparar moles reales.");
+                    }
+
+                } else if (this.currentRoom === 4) {
+                    const theo = parseFloat(document.getElementById('p4-theo').value) || 0;
+                    const act = parseFloat(document.getElementById('p4-act').value) || 0;
+
+                    const expectedTheo = parseFloat(this.currentPuzzleData.theoreticalMass);
+                    const expectedAct = parseFloat(this.currentPuzzleData.actualMass);
+
+                    const tol = this.difficulty === 'hardcore' ? 0.02 : 0.05;
+                    const okTheo = Math.abs(theo - expectedTheo) / expectedTheo <= tol;
+                    const okAct = Math.abs(act - expectedAct) / expectedAct <= tol;
+
+                    if (okTheo && okAct) {
+                        this.onPuzzleSuccess("Rendimiento calculado con máxima precisión. Protocolo de evacuación final iniciado.");
+                    } else {
+                        this.onPuzzleFailure("Falla en el rendimiento de reacción. Revisa la relación molar 1 a 1 entre Cu y Cu(NO₃)₂.");
+                    }
+                }
+            }
+
+            onPuzzleSuccess(msg) {
+                this.sound.playSuccess();
+                this.closePuzzleModal();
+
+                if (this.currentRoom < 4) {
+                    this.voice.speak(msg, () => {
+                        this.promptRouteChoice();
+                    });
+                } else {
+                    // Won game
+                    this.gameOver(true, "Has logrado salir a la superficie antes de sucumbir a la atmósfera tóxica.");
+                }
+            }
+
+            onPuzzleFailure(reason) {
+                this.errorsCount++;
+                this.sound.playExplosion();
+                this.sound.playFailure();
+                
+                // Reduce 30 seconds penalty
+                this.timeRemaining = Math.max(0, this.timeRemaining - 30);
+                this.updateTimerGUI();
+
+                const taunts = [
+                    "¡Incompetente! Ni siquiera dominas la conservación de la materia.",
+                    "Error fatal. El gas tóxico se acelera por tu negligencia.",
+                    "Cálculo defectuoso. Un verdadero químico analítico no cometería esa torpeza."
+                ];
+                const randomTaunt = taunts[Math.floor(Math.random() * taunts.length)];
+
+                this.voice.speak(`${randomTaunt} ${reason}`);
+            }
+
+            requestVoiceHint() {
+                if (this.hintsLeft <= 0) {
+                    this.voice.speak("No te quedan más pistas de asistencia en tu transmisor.");
+                    return;
+                }
+
+                if (this.hintsLeft !== Infinity) {
+                    this.hintsLeft--;
+                    document.getElementById('hints-left-count').innerText = this.hintsLeft;
+                }
+
+                let hint = "Examina detenidamente las unidades de masa y masa molar.";
+                if (this.currentPuzzleData && this.currentPuzzleData.hint) {
+                    hint = this.currentPuzzleData.hint;
+                } else if (this.currentPuzzleData && this.currentPuzzleData.hints) {
+                    hint = this.currentPuzzleData.hints[0];
+                }
+
+                this.voice.speak(`Pista de S.A.M.A.E.L.: ${hint}`);
+            }
+
+            promptRouteChoice() {
+                const nextRoom = this.currentRoom + 1;
+                const modal = document.getElementById('modal-route');
+                const btnContainer = document.getElementById('route-buttons-container');
+                const desc = document.getElementById('route-description-text');
+
+                desc.innerText = `Has desbloqueado el paso a la Habitación ${nextRoom}. Elige el ala de laboratorio que deseas cruzar:`;
+                btnContainer.innerHTML = '';
+
+                const routes = [
+                    { id: 'A', title: "Ala A: Crio-Preservación", detail: "Ambiente con residuos de permanganato y sales de hierro." },
+                    { id: 'B', title: "Ala B: Residuos Radioactivos", detail: "Ambiente oxidante con soluciones de dicromato y tiosulfato." }
+                ];
+
+                routes.forEach(r => {
+                    const btn = document.createElement('button');
+                    btn.className = "bg-slate-800 hover:bg-emerald-950 border border-slate-700 hover:border-emerald-500 p-3 rounded-xl text-left transition";
+                    btn.innerHTML = `
+                        <span class="font-orbitron font-bold text-emerald-400 text-sm block">${r.title}</span>
+                        <span class="text-xs text-slate-400 block mt-1">${r.detail}</span>
+                    `;
+                    btn.onclick = () => {
+                        this.chosenRoute = r.id;
+                        document.getElementById('route-display').innerText = r.id === 'A' ? "ALMACÉN A" : "ALMACÉN B";
+                        modal.classList.add('hidden');
+                        this.setupRoom(nextRoom);
+                    };
+                    btnContainer.appendChild(btn);
+                });
+
+                modal.classList.remove('hidden');
+            }
+
+            gameOver(isWin, summaryText) {
+                if (this.timerInterval) clearInterval(this.timerInterval);
+                
+                const modal = document.getElementById('modal-gameover');
+                const iconContainer = document.getElementById('gameover-icon-container');
+                const title = document.getElementById('gameover-title');
+                const card = document.getElementById('gameover-card');
+                const body = document.getElementById('gameover-body');
+
+                modal.classList.remove('hidden');
+
+                const elapsedSeconds = Math.floor((Date.now() - this.startTime) / 1000);
+                const elapsedMins = Math.floor(elapsedSeconds / 60);
+                const elapsedSecsLeft = elapsedSeconds % 60;
+
+                const accuracy = Math.max(0, 100 - (this.errorsCount * 15));
+
+                document.getElementById('eval-accuracy').innerText = `Precisión Teórica: ${accuracy}%`;
+                document.getElementById('eval-time').innerText = `Tiempo Total: ${elapsedMins}m ${elapsedSecsLeft}s`;
+
+                let mastery = "Técnico Químico Jr.";
+                if (accuracy >= 90 && isWin) mastery = "Catedrático Senior en Redox";
+                else if (accuracy >= 75 && isWin) mastery = "Licenciado en Química Analítica";
+                document.getElementById('eval-mastery').innerText = `Nivel Alcanzado: ${mastery}`;
+
+                if (isWin) {
+                    card.className = "bg-slate-900 border-2 border-emerald-500 rounded-2xl max-w-lg w-full p-6 shadow-2xl text-center space-y-5 box-glow-toxic";
+                    iconContainer.innerHTML = '<i class="fa-solid fa-door-open text-6xl text-emerald-400 animate-bounce"></i>';
+                    title.innerText = "¡ESCAPE EXITOSO!";
+                    title.className = "font-orbitron font-extrabold text-2xl text-emerald-400 glow-toxic";
+                    body.innerHTML = `<p class="text-emerald-300 font-bold">${summaryText}</p><p class="mt-2 text-slate-300">S.A.M.A.E.L. ha sellado nuevamente el laboratorio, pero tus conocimientos en balanceo y estequiometría te salvaron la vida.</p>`;
+                    
+                    this.voice.speak("Secuencia de escape autorizada. Sobreviviste al laboratorio redox.");
+                } else {
+                    card.className = "bg-slate-900 border-2 border-red-600 rounded-2xl max-w-lg w-full p-6 shadow-2xl text-center space-y-5 box-glow-red";
+                    iconContainer.innerHTML = '<i class="fa-solid fa-skull-crossbones text-6xl text-red-500 animate-pulse"></i>';
+                    title.innerText = "GAME OVER";
+                    title.className = "font-orbitron font-extrabold text-2xl text-red-500 glow-red";
+                    body.innerHTML = `<p class="text-red-400 font-bold">${summaryText}</p><p class="mt-2 text-slate-300">Tus cenizas y matraces rotos se convierten en parte del folklore de este laboratorio subterráneo.</p>`;
+
+                    this.voice.speak("Has sucumbido a la niebla tóxica. Tu aventura química termina aquí.");
+                }
+            }
+
+            showReferenceModal(title, contentHTML) {
+                document.getElementById('reference-modal-title').innerText = title;
+                document.getElementById('reference-modal-content').innerHTML = contentHTML;
+                document.getElementById('modal-reference').classList.remove('hidden');
+            }
+
+            getPeriodicTableHTML() {
+                return `
+                    <p class="text-slate-400 mb-2">Pesos Atómicos Estándar (g/mol):</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                        <div class="bg-slate-950 p-2 rounded border border-slate-800"><b>H:</b> 1.008</div>
+                        <div class="bg-slate-950 p-2 rounded border border-slate-800"><b>C:</b> 12.011</div>
+                        <div class="bg-slate-950 p-2 rounded border border-slate-800"><b>N:</b> 14.007</div>
+                        <div class="bg-slate-950 p-2 rounded border border-slate-800"><b>O:</b> 15.999</div>
+                        <div class="bg-slate-950 p-2 rounded border border-slate-800"><b>Na:</b> 22.990</div>
+                        <div class="bg-slate-950 p-2 rounded border border-slate-800"><b>S:</b> 32.06</div>
+                        <div class="bg-slate-950 p-2 rounded border border-slate-800"><b>K:</b> 39.098</div>
+                        <div class="bg-slate-950 p-2 rounded border border-slate-800"><b>Cr:</b> 51.996</div>
+                        <div class="bg-slate-950 p-2 rounded border border-slate-800"><b>Mn:</b> 54.938</div>
+                        <div class="bg-slate-950 p-2 rounded border border-slate-800"><b>Fe:</b> 55.845</div>
+                        <div class="bg-slate-950 p-2 rounded border border-slate-800"><b>Cu:</b> 63.546</div>
+                        <div class="bg-slate-950 p-2 rounded border border-slate-800"><b>I:</b> 126.90</div>
+                    </div>
+                `;
+            }
+
+            getRedoxRulesHTML() {
+                return `
+                    <ul class="list-disc pl-4 space-y-2 text-slate-300">
+                        <li><b>Elementos libres:</b> Número de oxidación es 0 (ej. O₂, Cu, Fe).</li>
+                        <li><b>Iones monoatómicos:</b> Igual a su carga (ej. Fe³⁺ es +3, Cl⁻ es -1).</li>
+                        <li><b>Oxígeno:</b> Generalmente -2 (excepto en peróxidos como H₂O₂ donde es -1).</li>
+                        <li><b>Hidrógeno:</b> Generalmente +1 con no metales, -1 con hidruros metálicos.</li>
+                        <li><b>Suma neutra:</b> La suma de N.O. en una molécula neutra es 0. En un ion poliatómico es igual a la carga neta del ion.</li>
+                    </ul>
+                `;
+            }
+
+            getCalculatorHTML() {
+                return `
+                    <div class="space-y-3">
+                        <p class="text-slate-300">Ingresa una masa y peso molar para obtener moles inmediatamente:</p>
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="number" id="calc-m" placeholder="Masa (g)" class="p-2 rounded bg-slate-950 border border-slate-700">
+                            <input type="number" id="calc-mw" placeholder="Peso Molar (g/mol)" class="p-2 rounded bg-slate-950 border border-slate-700">
+                        </div>
+                        <button onclick="
+                            const m = parseFloat(document.getElementById('calc-m').value) || 0;
+                            const mw = parseFloat(document.getElementById('calc-mw').value) || 1;
+                            alert('Resultado: ' + (m/mw).toFixed(4) + ' moles');
+                        " class="w-full bg-emerald-700 hover:bg-emerald-600 font-orbitron text-xs font-bold py-2 rounded">CALCULAR MOLES</button>
+                    </div>
+                `;
+            }
+        }
+
+        let game = null;
+        window.addEventListener('load', () => {
+            game = new EscapeGame();
+        });
+    </script>
+</body>
+</html>

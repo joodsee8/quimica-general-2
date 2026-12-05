@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ahorcado Químico: Formulación y Estados de Oxidación</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Outfit', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        chem: {
+                            dark: '#0d1117',
+                            card: '#161b22',
+                            border: '#30363d',
+                            accent: '#00f2fe',
+                            purple: '#7928ca',
+                            green: '#10b981',
+                            red: '#ef4444',
+                            yellow: '#f59e0b'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #090d16;
+            background-image: 
+                radial-gradient(at 10% 10%, rgba(0, 242, 254, 0.08) 0px, transparent 50%),
+                radial-gradient(at 90% 90%, rgba(121, 40, 202, 0.08) 0px, transparent 50%);
+            background-attachment: fixed;
+            color: #f3f4f6;
+            user-select: none;
+        }
+
+        .glass-panel {
+            background: rgba(22, 27, 34, 0.75);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .glow-accent {
+            box-shadow: 0 0 20px rgba(0, 242, 254, 0.25);
+        }
+
+        .glow-green {
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.3);
+        }
+
+        .glow-red {
+            box-shadow: 0 0 20px rgba(239, 68, 68, 0.3);
+        }
+
+        /* Keypad press animation */
+        .key-btn {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .key-btn:active {
+            transform: scale(0.92);
+        }
+
+        /* Formula slot animation */
+        .slot-pop {
+            animation: slotPop 0.3s ease-out forwards;
+        }
+        @keyframes slotPop {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* Custom scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0d1117;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #30363d;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #00f2fe;
+        }
+
+        sub {
+            font-size: 0.65em;
+            line-height: 0;
+            vertical-align: baseline;
+            position: relative;
+            bottom: -0.3em;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-2 md:p-6 font-sans">
+
+    <header class="max-w-6xl w-full mx-auto mb-4">
+        <div class="glass-panel rounded-2xl p-4 flex flex-wrap justify-between items-center gap-4">
+            <!-- Title and Logo -->
+            <div class="flex items-center space-x-3">
+                <div class="w-11 h-11 rounded-xl bg-gradient-to-tr from-cyan-500 to-purple-600 flex items-center justify-center text-white text-xl shadow-lg">
+                    <i class="fa-solid font-bold fa-vial-virus"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl md:text-2xl font-extrabold bg-gradient-to-r from-cyan-400 via-teal-300 to-purple-400 bg-clip-text text-transparent">
+                        Ahorcado Químico Redox
+                    </h1>
+                    <p class="text-xs text-gray-400">Formulación y Estados de Oxidación</p>
+                    <p class="text-[11px] text-cyan-300/90 font-medium mt-1">
+                        <i class="fa-solid fa-user-graduate text-xs mr-1 text-purple-400"></i>Jorge Flores Mejia &bull; Depto. de Química &bull; <span class="text-cyan-400 font-bold">CUCEI</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Stats Bar -->
+            <div class="flex items-center gap-2 md:gap-4 text-sm font-semibold">
+                <div class="bg-slate-800/80 border border-slate-700/60 rounded-xl px-3 py-1.5 flex items-center gap-2">
+                    <i class="fa-solid fa-trophy text-yellow-400"></i>
+                    <span class="text-gray-400 text-xs hidden sm:inline">PUNTOS:</span>
+                    <span id="score-display" class="text-yellow-400 font-mono font-bold">0</span>
+                </div>
+
+                <div class="bg-slate-800/80 border border-slate-700/60 rounded-xl px-3 py-1.5 flex items-center gap-2">
+                    <i class="fa-solid fa-fire text-orange-500"></i>
+                    <span class="text-gray-400 text-xs hidden sm:inline">RACHA:</span>
+                    <span id="streak-display" class="text-orange-400 font-mono font-bold">0</span>
+                </div>
+
+                <div class="bg-slate-800/80 border border-slate-700/60 rounded-xl px-3 py-1.5 flex items-center gap-2">
+                    <i class="fa-solid fa-flask text-cyan-400"></i>
+                    <span id="progress-display" class="text-cyan-300 font-mono">1/35</span>
+                </div>
+
+                <!-- Action Controls -->
+                <button id="btn-reactions-modal" title="Ver reacciones redox del ensayo" class="bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-cyan-500/30 p-2.5 rounded-xl transition">
+                    <i class="fa-solid fa-book-bookmark"></i>
+                </button>
+                <button id="btn-sound" title="Activar/Desactivar Sonido" class="bg-slate-800 hover:bg-slate-700 text-gray-300 p-2.5 rounded-xl transition">
+                    <i class="fa-solid fa-volume-high" id="sound-icon"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-6xl w-full mx-auto flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+        <!-- Left Column: Hangman Visualizer & Stage Info (5 cols) -->
+        <section class="lg:col-span-5 glass-panel rounded-2xl p-5 flex flex-col items-center justify-between min-h-[420px] shadow-2xl relative overflow-hidden">
+            <!-- Stage Status Indicator -->
+            <div class="w-full flex justify-between items-center mb-3">
+                <span id="difficulty-badge" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">
+                    Fase 1: Formulación
+                </span>
+                <div class="flex items-center gap-1 text-red-400 text-sm font-bold" id="lives-container">
+                    <!-- Heart icons populated dynamically -->
+                </div>
+            </div>
+
+            <!-- Hangman SVG Canvas Container -->
+            <div class="relative w-full max-w-[260px] aspect-square my-2 flex items-center justify-center bg-slate-950/60 rounded-xl border border-slate-800/80 p-2">
+                <svg id="hangman-svg" viewBox="0 0 200 220" class="w-full h-full stroke-cyan-400 fill-none stroke-[3.5] stroke-linecap-round stroke-linejoin-round">
+                    <!-- Base & Gallows -->
+                    <line x1="20" y1="200" x2="180" y2="200" class="stroke-slate-700 stroke-[4]" />
+                    <line x1="50" y1="200" x2="50" y2="20" class="stroke-slate-700 stroke-[4]" />
+                    <line x1="50" y1="20" x2="130" y2="20" class="stroke-slate-700 stroke-[4]" />
+                    <line x1="130" y1="20" x2="130" y2="50" class="stroke-yellow-500/80 stroke-[2.5]" />
+                    
+                    <!-- Laboratory Flask/Beaker platform decoration -->
+                    <circle cx="50" cy="20" r="4" class="fill-cyan-400 stroke-none" />
+
+                    <!-- Hangman Parts (Hidden initially via opacity) -->
+                    <!-- Head / Bubbling Flask -->
+                    <g id="part-head" class="opacity-0 transition-opacity duration-300">
+                        <circle cx="130" cy="65" r="15" class="stroke-cyan-400 fill-cyan-950/40" />
+                        <circle cx="126" cy="60" r="2" class="fill-cyan-300 stroke-none" />
+                        <circle cx="134" cy="67" r="1.5" class="fill-cyan-300 stroke-none" />
+                    </g>
+                    <!-- Body / Flask neck -->
+                    <line id="part-body" x1="130" y1="80" x2="130" y2="130" class="opacity-0 transition-opacity duration-300 stroke-cyan-400" />
+                    <!-- Left Arm / Tube -->
+                    <line id="part-arm-left" x1="130" y1="95" x2="100" y2="115" class="opacity-0 transition-opacity duration-300 stroke-cyan-400" />
+                    <!-- Right Arm / Tube -->
+                    <line id="part-arm-right" x1="130" y1="95" x2="160" y2="115" class="opacity-0 transition-opacity duration-300 stroke-cyan-400" />
+                    <!-- Left Leg / Stand -->
+                    <line id="part-leg-left" x1="130" y1="130" x2="105" y2="170" class="opacity-0 transition-opacity duration-300 stroke-cyan-400" />
+                    <!-- Right Leg / Stand -->
+                    <line id="part-leg-right" x1="130" y1="130" x2="155" y2="170" class="opacity-0 transition-opacity duration-300 stroke-cyan-400" />
+                </svg>
+
+                <!-- Molecule Flask Overlay FX -->
+                <div id="chemical-smoke" class="absolute inset-0 pointer-events-none flex items-center justify-center opacity-0 transition-opacity">
+                    <i class="fa-solid fa-flask-vial text-5xl text-purple-400/30 animate-pulse"></i>
+                </div>
+            </div>
+
+            <!-- Clue / Hint Box -->
+            <div class="w-full bg-slate-900/90 rounded-xl p-3 border border-slate-800 text-xs flex justify-between items-center gap-2">
+                <div class="flex items-center gap-2 text-gray-300">
+                    <i class="fa-solid fa-lightbulb text-yellow-400 text-sm"></i>
+                    <span id="hint-text">Pista: Haz clic en solicitar pista (-5 pts).</span>
+                </div>
+                <button id="btn-hint" class="bg-yellow-500/10 hover:bg-yellow-500/20 text-yellow-400 border border-yellow-500/30 px-2.5 py-1 rounded-lg transition font-medium whitespace-nowrap">
+                    Pedir Pista
+                </button>
+            </div>
+        </section>
+
+        <!-- Right Column: Game Area (Formula + Oxidation States) (7 cols) -->
+        <section class="lg:col-span-7 glass-panel rounded-2xl p-5 sm:p-6 flex flex-col justify-between min-h-[420px] shadow-2xl">
+            
+            <!-- Target Compound Name Display -->
+            <div class="text-center mb-4">
+                <span class="text-xs uppercase tracking-widest text-cyan-400 font-semibold mb-1 block">Nombre Sistemático / Tradicional</span>
+                <h2 id="compound-name" class="text-2xl sm:text-3xl font-extrabold text-white tracking-wide min-h-[40px] flex items-center justify-center">
+                    Cargando compuesto...
+                </h2>
+            </div>
+
+            <!-- PHASE 1: FORMULA HANGMAN INTERFACE -->
+            <div id="phase-formula-container" class="space-y-6">
+                <!-- Formula Slots Container -->
+                <div class="bg-slate-950/70 rounded-2xl p-4 sm:p-6 border border-slate-800 flex flex-wrap items-center justify-center gap-2 sm:gap-3 min-h-[90px]" id="formula-slots">
+                    <!-- Populated by JavaScript -->
+                </div>
+
+                <!-- Keyboard Section -->
+                <div>
+                    <div class="flex justify-between items-center mb-2 px-1">
+                        <span class="text-xs text-gray-400 font-medium">Teclado Químico de Elementos y Símbolos:</span>
+                        <span class="text-xs text-gray-500">También puedes usar tu teclado físico</span>
+                    </div>
+
+                    <!-- Virtual Custom Keyboard -->
+                    <div id="virtual-keyboard" class="grid grid-cols-7 sm:grid-cols-9 gap-1.5 sm:gap-2">
+                        <!-- Populated dynamically per level -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- PHASE 2: OXIDATION STATES INTERFACE (Initially Hidden) -->
+            <div id="phase-oxidation-container" class="hidden space-y-5">
+                <div class="bg-gradient-to-r from-emerald-950/60 to-cyan-950/60 border border-emerald-500/30 rounded-2xl p-4 text-center">
+                    <p class="text-emerald-400 font-bold text-sm sm:text-base">
+                        <i class="fa-solid fa-circle-check mr-2"></i> ¡Fórmula completada con éxito!
+                    </p>
+                    <p class="text-xs text-gray-300 mt-1">
+                        Asigna el **Estado de Oxidación (Valencia)** para cada átomo en la molécula:
+                    </p>
+                </div>
+
+                <!-- Oxidation State Atom Cards -->
+                <div id="oxidation-atoms-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                    <!-- Dynamically created element cards with selectors -->
+                </div>
+
+                <!-- Neutrality Formula Helper -->
+                <div class="bg-slate-950/80 rounded-xl p-3 border border-slate-800 text-center text-xs text-gray-400">
+                    <span>Suma de cargas: </span>
+                    <span id="charge-balance-preview" class="font-mono font-bold text-cyan-300">0 = 0</span>
+                </div>
+
+                <!-- Submit Oxidation State Answer -->
+                <button id="btn-submit-oxidation" class="w-full bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-extrabold py-3.5 px-6 rounded-xl shadow-lg transition transform active:scale-98 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-vial-circle-check text-lg"></i>
+                    <span>Verificar Estados de Oxidación</span>
+                </button>
+            </div>
+
+            <!-- Bottom Navigation / Skip controls -->
+            <div class="flex justify-between items-center mt-6 pt-4 border-t border-slate-800/80">
+                <button id="btn-restart-game" class="text-xs text-gray-400 hover:text-gray-200 flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-rotate-left"></i> Reiniciar Juego
+                </button>
+                <button id="btn-next-molecule" class="text-xs text-cyan-400 hover:text-cyan-300 font-semibold flex items-center gap-1.5 transition">
+                    Siguiente Molécula <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+
+    <!-- MODAL 1: PEDAGOGICAL FEEDBACK (When user fails or loses) -->
+    <div id="modal-feedback" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-300">
+        <div class="glass-panel border-red-500/40 rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl relative transform scale-95 transition-transform duration-300" id="feedback-modal-card">
+            <div class="flex items-center gap-3 text-red-400">
+                <div class="w-10 h-10 rounded-xl bg-red-500/20 flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold text-white">¡Error Químico! Retroalimentación</h3>
+                    <p class="text-xs text-red-300">Revisa la solución y el fundamento de la molécula</p>
+                </div>
+            </div>
+
+            <div class="bg-slate-950/80 rounded-xl p-4 border border-slate-800 space-y-3 text-sm">
+                <div>
+                    <span class="text-xs text-gray-400 block">Compuesto:</span>
+                    <span id="fb-compound-name" class="font-bold text-cyan-300"></span>
+                </div>
+                <div>
+                    <span class="text-xs text-gray-400 block">Fórmula Correcta:</span>
+                    <span id="fb-correct-formula" class="font-mono text-lg font-bold text-emerald-400"></span>
+                </div>
+                <div>
+                    <span class="text-xs text-gray-400 block mb-1">Estados de Oxidación Reales:</span>
+                    <div id="fb-oxidation-list" class="flex flex-wrap gap-2"></div>
+                </div>
+                <div class="border-t border-slate-800 pt-2 text-xs text-gray-300 leading-relaxed" id="fb-explanation">
+                    <!-- Explanation text -->
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-3 pt-2">
+                <button id="btn-close-feedback" class="w-full bg-red-600 hover:bg-red-500 text-white font-bold py-2.5 px-4 rounded-xl transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-arrow-rotate-right"></i>
+                    <span>Volver a Intentar desde el Inicio</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: REDOX REACTIONS EXPLORER -->
+    <div id="modal-reactions" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-300">
+        <div class="glass-panel border-cyan-500/30 rounded-2xl max-w-3xl w-full p-6 space-y-4 shadow-2xl max-h-[85vh] flex flex-col">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                <div class="flex items-center gap-3">
+                    <i class="fa-solid fa-atom text-cyan-400 text-xl"></i>
+                    <h3 class="text-lg font-bold text-white">Reacciones Óxido-Reducción del Ensayo (23)</h3>
+                </div>
+                <button id="btn-close-reactions" class="text-gray-400 hover:text-white p-2">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <p class="text-xs text-gray-400">
+                Haz clic en cualquier molécula resaltada para cargarla directamente en el juego del ahorcado:
+            </p>
+
+            <!-- Reactions Scrollable List -->
+            <div class="flex-1 overflow-y-auto space-y-3 pr-2" id="reactions-list-container">
+                <!-- Populated dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: VICTORY / LEVEL COMPLETE -->
+    <div id="modal-victory" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-300">
+        <div class="glass-panel border-emerald-500/50 rounded-2xl max-w-md w-full p-6 text-center space-y-5 shadow-2xl glow-green">
+            <div class="w-16 h-16 bg-emerald-500/20 text-emerald-400 rounded-full flex items-center justify-center text-3xl mx-auto border border-emerald-500/40">
+                <i class="fa-solid fa-award animate-bounce"></i>
+            </div>
+
+            <div>
+                <h3 class="text-2xl font-extrabold text-white">¡Excelente Trabajo!</h3>
+                <p class="text-xs text-emerald-300 mt-1">Has formulado y calculado los estados de oxidación correctamente.</p>
+            </div>
+
+            <div class="bg-slate-950/80 rounded-xl p-4 border border-slate-800 space-y-2 text-sm text-left">
+                <div class="flex justify-between">
+                    <span class="text-gray-400">Compuesto:</span>
+                    <span id="vic-compound" class="font-bold text-white"></span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-400">Fórmula:</span>
+                    <span id="vic-formula" class="font-mono text-cyan-300 font-bold"></span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-400">Puntos Ganados:</span>
+                    <span id="vic-points" class="font-mono text-yellow-400 font-bold">+50 pts</span>
+                </div>
+            </div>
+
+            <button id="btn-victory-next" class="w-full bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 font-extrabold py-3 px-6 rounded-xl shadow-lg transition transform active:scale-95 flex items-center justify-center gap-2">
+                <span>Continuar a la Siguiente Molécula</span>
+                <i class="fa-solid fa-arrow-right"></i>
+            </button>
+        </div>
+    </div>
+
+    <footer class="max-w-6xl w-full mx-auto mt-6 mb-2 text-center text-xs text-gray-500 border-t border-slate-800/80 pt-3">
+        <p><span class="text-gray-300 font-semibold">Jorge Flores Mejia</span> &bull; Departamento de Química &bull; <span class="text-cyan-400 font-bold">CUCEI</span></p>
+        <p class="text-[10px] text-slate-600 mt-0.5">Universidad de Guadalajara &bull; Química General II</p>
+    </footer>
+
+    <script>
+        const MOLECULES_DATABASE = [
+            {
+                name: "Nitrato de cobalto(II)",
+                formula: "Co(NO3)2",
+                hint: "Sal oxisal de Cobalto con estado +2 y nitrato.",
+                states: { Co: "+2", N: "+5", O: "-2" },
+                explanation: "El ion Nitrato (NO3⁻) tiene carga total de -1. Como hay dos nitratos, el Cobalto tiene número de oxidación +2. En el ión nitrato, el Oxígeno actúa con -2 y el Nitrógeno con +5."
+            },
+            {
+                name: "Ácido nitroso",
+                formula: "HNO2",
+                hint: "Oxoácido débil de nitrógeno.",
+                states: { H: "+1", N: "+3", O: "-2" },
+                explanation: "El Hidrógeno es +1 y los 2 Oxígenos suman -4. Para neutralidad (suma = 0), el Nitrógeno debe tener valencia +3."
+            },
+            {
+                name: "Monóxido de nitrógeno",
+                formula: "NO",
+                hint: "Óxido neutro gaseoso de nitrógeno.",
+                states: { N: "+2", O: "-2" },
+                explanation: "El Oxígeno actúa con número de oxidación -2, por lo que el Nitrógeno balancea exactamente con +2."
+            },
+            {
+                name: "Nitrato de cobalto(III)",
+                formula: "Co(NO3)3",
+                hint: "Sal oxisal de Cobalto en su estado de oxidación más alto (+3).",
+                states: { Co: "+3", N: "+5", O: "-2" },
+                explanation: "Al haber tres grupos nitrato (NO3⁻, carga -1 cada uno), el metal Cobalto posee valencia +3. En el grupo nitrato, N=+5 y O=-2."
+            },
+            {
+                name: "Agua",
+                formula: "H2O",
+                hint: "Disolvente universal.",
+                states: { H: "+1", O: "-2" },
+                explanation: "2 átomos de Hidrógeno (+1 cada uno = +2) equilibran 1 átomo de Oxígeno (-2)."
+            },
+            {
+                name: "Mercurio elemental",
+                formula: "Hg",
+                hint: "Metal líquido a temperatura ambiente.",
+                states: { Hg: "0" },
+                explanation: "Cualquier elemento químico en su estado libre o elemental tiene número de oxidación igual a 0."
+            },
+            {
+                name: "Ácido nítrico",
+                formula: "HNO3",
+                hint: "Oxoácido fuerte de nitrógeno, fuerte agente oxidante.",
+                states: { H: "+1", N: "+5", O: "-2" },
+                explanation: "Hidrógeno (+1) + Oxígeno (3 × -2 = -6) = -5. Por ende, el Nitrógeno debe valer +5 para la neutralidad."
+            },
+            {
+                name: "Nitrato de mercurio(II)",
+                formula: "Hg(NO3)2",
+                hint: "Sal de mercurio cúprico/mercúrico.",
+                states: { Hg: "+2", N: "+5", O: "-2" },
+                explanation: "Dos grupos nitrato (NO3⁻) neutros equilibran al Mercurio en su valencia +2."
+            },
+            {
+                name: "Bromuro de sodio",
+                formula: "NaBr",
+                hint: "Haluro iónico neutro.",
+                states: { Na: "+1", Br: "-1" },
+                explanation: "El Sodio es un metal alcalino (Grupo 1) con valencia fija +1; por tanto, el Bromo actúa con haluro -1."
+            },
+            {
+                name: "Cloro molecular",
+                formula: "Cl2",
+                hint: "Gas diatómico halógeno libre.",
+                states: { Cl: "0" },
+                explanation: "Al ser una molécula homonuclear elemental, el estado de oxidación es 0."
+            },
+            {
+                name: "Cloruro de sodio",
+                formula: "NaCl",
+                hint: "Sal común de cocina.",
+                states: { Na: "+1", Cl: "-1" },
+                explanation: "Sodio metal del grupo 1 (+1) combinado con Cloro halógeno (-1)."
+            },
+            {
+                name: "Bromo molecular",
+                formula: "Br2",
+                hint: "Líquido elemental halógeno.",
+                states: { Br: "0" },
+                explanation: "Elemento diatomico libre en forma molecular pura, su valencia es 0."
+            },
+            {
+                name: "Sulfuro de cobre(II)",
+                formula: "CuS",
+                hint: "Sulfuro metálico insoluble de color negro.",
+                states: { Cu: "+2", S: "-2" },
+                explanation: "En sulfuros binarios el Azufre actúa con -2. El Cobre debe tener +2 para neutralidad."
+            },
+            {
+                name: "Azufre elemental",
+                formula: "S",
+                hint: "No metal sólido amarillo.",
+                states: { S: "0" },
+                explanation: "Estado elemental no combinado = valencia 0."
+            },
+            {
+                name: "Sulfuro de arsénico(V)",
+                formula: "As2S5",
+                hint: "Pentasulfuro de diarsénico.",
+                states: { As: "+5", S: "-2" },
+                explanation: "5 átomos de Azufre (-2 cada uno = -10) requieren que los 2 Arsénicos sumen +10, dando As = +5."
+            },
+            {
+                name: "Ácido arsénico",
+                formula: "H3AsO4",
+                hint: "Triácido de Arsénico.",
+                states: { H: "+1", As: "+5", O: "-2" },
+                explanation: "3 H (+3) + 4 O (-8) = -5. Arsénico debe compensar con +5."
+            },
+            {
+                name: "Ácido sulfúrico",
+                formula: "H2SO4",
+                hint: "Ácido diprótico muy fuerte e industrial.",
+                states: { H: "+1", S: "+6", O: "-2" },
+                explanation: "2 H (+2) + 4 O (-8) = -6. El Azufre (S) tiene estado de oxidación +6."
+            },
+            {
+                name: "Dióxido de nitrógeno",
+                formula: "NO2",
+                hint: "Gas pardo tóxico.",
+                states: { N: "+4", O: "-2" },
+                explanation: "2 Oxígenos (-4) balanceados con 1 Nitrógeno (+4)."
+            },
+            {
+                name: "Cobre elemental",
+                formula: "Cu",
+                hint: "Metal rojizo conductor.",
+                states: { Cu: "0" },
+                explanation: "Metal puro elemental = 0."
+            },
+            {
+                name: "Nitrato de cobre(II)",
+                formula: "Cu(NO3)2",
+                hint: "Sal soluble azul de cobre.",
+                states: { Cu: "+2", N: "+5", O: "-2" },
+                explanation: "El Cobre (Cu) actúa con +2 para balancear dos nitratos (NO3⁻)."
+            },
+            {
+                name: "Oxalato de sodio",
+                formula: "Na2C2O4",
+                hint: "Sal de sodio del ácido oxálico.",
+                states: { Na: "+1", C: "+3", O: "-2" },
+                explanation: "2 Na (+2) + 4 O (-8) = -6. Los 2 Carbonos deben sumar +6, por lo que cada C vale +3."
+            },
+            {
+                name: "Permanganato de potasio",
+                formula: "KMnO4",
+                hint: "Oxidante potente de color violeta intenso.",
+                states: { K: "+1", Mn: "+7", O: "-2" },
+                explanation: "K (+1) + 4 O (-8) = -7. El Manganeso (Mn) tiene estado +7."
+            },
+            {
+                name: "Sulfato de potasio",
+                formula: "K2SO4",
+                hint: "Sal neutra de potasio y sulfato.",
+                states: { K: "+1", S: "+6", O: "-2" },
+                explanation: "2 K (+2) + 4 O (-8) = -6. El Azufre está en su estado de oxidación +6."
+            },
+            {
+                name: "Sulfato de sodio",
+                formula: "Na2SO4",
+                hint: "Sal de sodio del ácido sulfúrico.",
+                states: { Na: "+1", S: "+6", O: "-2" },
+                explanation: "2 Na (+2) + 4 O (-8) = -6. El Azufre vale +6."
+            },
+            {
+                name: "Sulfato de manganeso(II)",
+                formula: "MnSO4",
+                hint: "Sal rosada de manganeso catiónico.",
+                states: { Mn: "+2", S: "+6", O: "-2" },
+                explanation: "El anión sulfato (SO4²⁻) tiene carga -2. Por tanto el Mn tiene +2."
+            },
+            {
+                name: "Dióxido de carbono",
+                formula: "CO2",
+                hint: "Gas producto de la combustión.",
+                states: { C: "+4", O: "-2" },
+                explanation: "2 Oxígenos (-4) balanceados por Carbono (+4)."
+            },
+            {
+                name: "Oxígeno molecular",
+                formula: "O2",
+                hint: "Gas fundamental para la respiración.",
+                states: { O: "0" },
+                explanation: "Molécula elemental pura = 0."
+            },
+            {
+                name: "Yoduro de hidrógeno",
+                formula: "HI",
+                hint: "Ácido yodhídrico en solución.",
+                states: { H: "+1", I: "-1" },
+                explanation: "Hidrógeno (+1) con Yodo haluro (-1)."
+            },
+            {
+                name: "Arsenito ácido de sodio",
+                formula: "Na2HAsO3",
+                hint: "Sal ácida de sodio y arsenito.",
+                states: { Na: "+1", H: "+1", As: "+3", O: "-2" },
+                explanation: "2 Na (+2) + 1 H (+1) + 3 O (-6) = -3. El Arsénico vale +3."
+            },
+            {
+                name: "Bromato de potasio",
+                formula: "KBrO3",
+                hint: "Oxisal de bromo con valencia alta.",
+                states: { K: "+1", Br: "+5", O: "-2" },
+                explanation: "K (+1) + 3 O (-6) = -5. El Bromo actúa con +5."
+            },
+            {
+                name: "Cloruro de hidrógeno",
+                formula: "HCl",
+                hint: "Ácido clorhídrico.",
+                states: { H: "+1", Cl: "-1" },
+                explanation: "H (+1) + Cl (-1) = 0."
+            },
+            {
+                name: "Telurito de sodio",
+                formula: "Na2TeO3",
+                hint: "Sal de Telurio (IV).",
+                states: { Na: "+1", Te: "+4", O: "-2" },
+                explanation: "2 Na (+2) + 3 O (-6) = -4. El Telurio vale +4."
+            },
+            {
+                name: "Yoduro de sodio",
+                formula: "NaI",
+                hint: "Sal haluro soluble.",
+                states: { Na: "+1", I: "-1" },
+                explanation: "Na (+1) con Yodo (-1)."
+            },
+            {
+                name: "Tiosulfato de sodio",
+                formula: "Na2S2O3",
+                hint: "Agente reductor fotográfico y de titulación.",
+                states: { Na: "+1", S: "+2", O: "-2" },
+                explanation: "2 Na (+2) + 3 O (-6) = -4. Los 2 Azufres suman +4, dando una valencia promedio de +2 para el S."
+            },
+            {
+                name: "Óxido de bismuto(III)",
+                formula: "Bi2O3",
+                hint: "Óxido metálico básico de Bismuto.",
+                states: { Bi: "+3", O: "-2" },
+                explanation: "3 Oxígenos (-6) requieren 2 Bismutos (+6), por lo que Bi = +3."
+            },
+            {
+                name: "Hidróxido de sodio",
+                formula: "NaOH",
+                hint: "Sosa cáustica.",
+                states: { Na: "+1", O: "-2", H: "+1" },
+                explanation: "Ion Hidróxido (OH⁻) tiene carga -1, Na vale +1."
+            },
+            {
+                name: "Hipoclorito de sodio",
+                formula: "NaOCl",
+                hint: "Blanqueador de cloro domosantizante.",
+                states: { Na: "+1", O: "-2", Cl: "+1" },
+                explanation: "Na (+1) + O (-2) = -1. El Cloro actúa con +1 en el anión hipoclorito."
+            },
+            {
+                name: "Bismutato de sodio",
+                formula: "NaBiO3",
+                hint: "Poderoso agente oxidante de Bismuto (V).",
+                states: { Na: "+1", Bi: "+5", O: "-2" },
+                explanation: "Na (+1) + 3 O (-6) = -5. Bismuto (Bi) vale +5."
+            },
+            {
+                name: "Persulfato de amonio",
+                formula: "NH42S2O8", // mapped format without inner brackets for game input simplification
+                hint: "Peroxodisulfato de amonio oxidante.",
+                states: { N: "-3", H: "+1", S: "+6", O: "-2" },
+                explanation: "En el catión amonio NH4⁺, N es -3 y H es +1. En el persulfato, S es +6."
+            },
+            {
+                name: "Dióxido de manganeso",
+                formula: "MnO2",
+                hint: "Óxido insoluble negro de Manganeso.",
+                states: { Mn: "+4", O: "-2" },
+                explanation: "2 Oxígenos (-4) balancean Manganeso (+4)."
+            },
+            {
+                name: "Cianuro de potasio",
+                formula: "KCN",
+                hint: "Sal iónica del anión cianuro.",
+                states: { K: "+1", C: "+2", N: "-3" },
+                explanation: "Potasio es +1. En el ión CN⁻, el Nitrógeno es más electronegativo (-3) y el Carbono vale +2."
+            },
+            {
+                name: "Amoníaco",
+                formula: "NH3",
+                hint: "Base débil nitrogenada gaseosa.",
+                states: { N: "-3", H: "+1" },
+                explanation: "3 Hidrógenos (+3) se unen al Nitrógeno (-3)."
+            },
+            {
+                name: "Cloruro de amonio",
+                formula: "NH4Cl",
+                hint: "Sal ácida de amoniaco.",
+                states: { N: "-3", H: "+1", Cl: "-1" },
+                explanation: "Amónium NH4⁺ (N=-3, H=+1) con Cloro (-1)."
+            },
+            {
+                name: "Cloruro de hierro(II)",
+                formula: "FeCl2",
+                hint: "Cloruro ferroso.",
+                states: { Fe: "+2", Cl: "-1" },
+                explanation: "2 Cloros (-2) balanceados con Hierro (+2)."
+            },
+            {
+                name: "Cloruro de hierro(III)",
+                formula: "FeCl3",
+                hint: "Cloruro férrico.",
+                states: { Fe: "+3", Cl: "-1" },
+                explanation: "3 Cloros (-3) balanceados con Hierro (+3)."
+            },
+            {
+                name: "Dióxido de plomo",
+                formula: "PbO2",
+                hint: "Óxido de Plomo(IV).",
+                states: { Pb: "+4", O: "-2" },
+                explanation: "2 Oxígenos (-4) equilibran el Plomo en +4."
+            },
+            {
+                name: "Nitruro de sodio",
+                formula: "Na3N",
+                hint: "Compuesto binario iónico de nitrógeno.",
+                states: { Na: "+1", N: "-3" },
+                explanation: "3 Sodios (+3) unidos a un ión nitruro N³⁻ (-3)."
+            },
+            {
+                name: "Óxido de cromo(III)",
+                formula: "Cr2O3",
+                hint: "Óxido verde de cromo.",
+                states: { Cr: "+3", O: "-2" },
+                explanation: "3 Oxígenos (-6) requieren 2 Cromos (+6), por lo que Cr = +3."
+            },
+            {
+                name: "Carbonato de sodio",
+                formula: "Na2CO3",
+                hint: "Sosa de lavado.",
+                states: { Na: "+1", C: "+4", O: "-2" },
+                explanation: "2 Na (+2) + 3 O (-6) = -4. Carbono vale +4."
+            },
+            {
+                name: "Cromato de sodio",
+                formula: "Na2CrO4",
+                hint: "Sal amarilla con Cromo hexavalente.",
+                states: { Na: "+1", Cr: "+6", O: "-2" },
+                explanation: "2 Na (+2) + 4 O (-8) = -6. El Cromo vale +6."
+            },
+            {
+                name: "Fosfato de calcio",
+                formula: "Ca3(PO4)2",
+                hint: "Mineral principal de los huesos y dientes.",
+                states: { Ca: "+2", P: "+5", O: "-2" },
+                explanation: "3 Ca²⁺ (+6). Los 2 grupos fosfato PO4³⁻ tienen P=+5 y O=-2."
+            }
+        ];
+
+        const REDOX_REACTIONS = [
+            "Co(NO3)2 + HNO2 = NO + Co(NO3)3 + H2O",
+            "Hg + HNO3 = Hg(NO3)2 + NO + H2O",
+            "NaBr + Cl2 = NaCl + Br2",
+            "CuS + HNO3 = Cu(NO3)2 + S + NO + H2O",
+            "As2S5 + HNO3 = H3AsO4 + H2SO4 + NO2 + H2O",
+            "Cu + HNO3 = Cu(NO3)2 + NO + H2O",
+            "Na2C2O4 + KMnO4 + H2SO4 = K2SO4 + Na2SO4 + MnSO4 + CO2 + H2O",
+            "O2 + HI = H(I3) + H2O",
+            "Na2HAsO3 + KBrO3 + HCl = NaCl + KBr + H3AsO4",
+            "Na2TeO3 + NaI + HCl = NaCl + Te + I2 + H2O",
+            "I2 + Na2S2O3 = Na2S4O6 + NaI",
+            "Bi2O3 + NaOH + NaOCl = NaBiO3 + NaCl + H2O",
+            "MnSO4 + (NH4)2S2O8 + H2O = MnO2 + H2SO4 + (NH4)2SO4",
+            "Cu(NH3)4Cl2 + KCN + H2O = NH3 + NH4Cl + K2Cu(CN)3 + KCNO + KCl",
+            "Ag + KCN + O2 + H2O = KAg(CN)2 + KOH",
+            "V(OH)4Cl + FeCl2 + HCl = VOCl2 + FeCl3 + H2O",
+            "NH3 + O2 = NO + H2O",
+            "PbO2 + HI = PbI2 + I2 + H2O",
+            "NaN3 = Na3N + N2",
+            "Sn + HNO3 = SnO2 + NO2 + H2O",
+            "KI + H2SO4 = K2SO4 + I2 + H2S + H2O",
+            "Cr2O3 + Na2CO3 + KNO3 = Na2CrO4 + CO2 + KNO2",
+            "Ca3(PO4)2 + SiO2 + C = CaSiO3 + P4 + CO"
+        ];
+
+        let gameState = {
+            currentIndex: 0,
+            currentMolecule: null,
+            guessedLetters: new Set(),
+            wrongAttempts: 0,
+            maxAttempts: 6,
+            score: 0,
+            streak: 0,
+            phase: 1, // 1: Formula Guessing, 2: Oxidation States
+            userOxidationInputs: {},
+            soundEnabled: true,
+            hintUsed: false
+        };
+
+        // Web Audio API Synthesizer for SFX
+        let audioCtx = null;
+        function playTone(type) {
+            if (!gameState.soundEnabled) return;
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                const now = audioCtx.currentTime;
+                if (type === 'correct') {
+                    osc.frequency.setValueAtTime(523.25, now); // C5
+                    osc.frequency.exponentialRampToValueAtTime(659.25, now + 0.15); // E5
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                    osc.start(now);
+                    osc.stop(now + 0.2);
+                } else if (type === 'wrong') {
+                    osc.frequency.setValueAtTime(220, now); // A3
+                    osc.frequency.exponentialRampToValueAtTime(146.83, now + 0.2); // D3
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                } else if (type === 'win') {
+                    osc.frequency.setValueAtTime(440, now);
+                    osc.frequency.setValueAtTime(554.37, now + 0.1);
+                    osc.frequency.setValueAtTime(659.25, now + 0.2);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+                    osc.start(now);
+                    osc.stop(now + 0.4);
+                }
+            } catch(e) {
+                console.log('Audio error:', e);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initGame();
+
+            // Event bindings
+            document.getElementById('btn-hint').addEventListener('click', giveHint);
+            document.getElementById('btn-submit-oxidation').addEventListener('click', checkOxidationStates);
+            document.getElementById('btn-restart-game').addEventListener('click', restartGame);
+            document.getElementById('btn-next-molecule').addEventListener('click', nextMolecule);
+            document.getElementById('btn-close-feedback').addEventListener('click', closeFeedbackAndRestart);
+            document.getElementById('btn-reactions-modal').addEventListener('click', openReactionsModal);
+            document.getElementById('btn-close-reactions').addEventListener('click', closeReactionsModal);
+            document.getElementById('btn-victory-next').addEventListener('click', closeVictoryAndNext);
+            
+            document.getElementById('btn-sound').addEventListener('click', () => {
+                gameState.soundEnabled = !gameState.soundEnabled;
+                const icon = document.getElementById('sound-icon');
+                icon.className = gameState.soundEnabled ? 'fa-solid fa-volume-high' : 'fa-solid fa-volume-xmark text-red-400';
+            });
+
+            // Keyboard physical input listener
+            window.addEventListener('keydown', (e) => {
+                if (gameState.phase !== 1) return;
+                const key = e.key;
+                if (/^[a-zA-Z0-9()]$/.test(key)) {
+                    handleKeyPress(key);
+                }
+            });
+        });
+
+        function initGame() {
+            gameState.currentIndex = 0;
+            gameState.score = 0;
+            gameState.streak = 0;
+            updateStats();
+            loadMolecule(gameState.currentIndex);
+            populateReactionsModal();
+        }
+
+        function updateStats() {
+            document.getElementById('score-display').textContent = gameState.score;
+            document.getElementById('streak-display').textContent = gameState.streak;
+            document.getElementById('progress-display').textContent = `${gameState.currentIndex + 1}/${MOLECULES_DATABASE.length}`;
+        }
+
+        function loadMolecule(index) {
+            if (index >= MOLECULES_DATABASE.length) {
+                index = 0; // Loop back
+                gameState.currentIndex = 0;
+            }
+
+            gameState.currentMolecule = MOLECULES_DATABASE[index];
+            gameState.guessedLetters.clear();
+            gameState.wrongAttempts = 0;
+            gameState.phase = 1;
+            gameState.userOxidationInputs = {};
+            gameState.hintUsed = false;
+
+            // UI Resets
+            document.getElementById('hint-text').textContent = 'Pista: Haz clic en solicitar pista (-5 pts).';
+            document.getElementById('difficulty-badge').textContent = 'Fase 1: Formulación';
+            document.getElementById('phase-formula-container').classList.remove('hidden');
+            document.getElementById('phase-oxidation-container').classList.add('hidden');
+            
+            // Set compound name
+            document.getElementById('compound-name').textContent = gameState.currentMolecule.name;
+
+            renderHangman();
+            renderLives();
+            renderFormulaSlots();
+            renderKeyboard();
+            updateStats();
+        }
+
+        function getFormulaChars(formulaStr) {
+            // Returns array of individual characters (e.g. ['C', 'o', '(', 'N', 'O', '3', ')', '2'])
+            return formulaStr.split('');
+        }
+
+        function renderFormulaSlots() {
+            const container = document.getElementById('formula-slots');
+            container.innerHTML = '';
+            
+            const chars = getFormulaChars(gameState.currentMolecule.formula);
+
+            chars.forEach((ch, idx) => {
+                const slot = document.createElement('div');
+                const isDigit = /\d/.test(ch);
+                
+                // Styling based on character type (subscripts vs main symbols)
+                slot.className = `slot-pop flex flex-col items-center justify-center font-mono font-bold transition-all rounded-xl border ${
+                    isDigit 
+                        ? 'w-8 h-10 text-base sm:w-9 sm:h-11 sm:text-lg bg-slate-900/90 text-cyan-300 border-slate-700/80 mt-2' 
+                        : 'w-10 h-12 text-xl sm:w-12 sm:h-14 sm:text-2xl bg-slate-900 border-slate-700 text-white'
+                }`;
+
+                if (gameState.guessedLetters.has(ch)) {
+                    slot.innerHTML = isDigit ? `<sub>${ch}</sub>` : ch;
+                    slot.classList.add('border-cyan-400', 'bg-cyan-950/40', 'glow-accent');
+                } else {
+                    slot.innerHTML = `<span class="opacity-20 text-slate-500">${isDigit ? '₋' : '_'}</span>`;
+                }
+
+                container.appendChild(slot);
+            });
+        }
+
+        function renderKeyboard() {
+            const keyboardContainer = document.getElementById('virtual-keyboard');
+            keyboardContainer.innerHTML = '';
+
+            // Unique chemical keyboard characters needed + distractor elements
+            const formulaChars = new Set(getFormulaChars(gameState.currentMolecule.formula));
+            
+            // Core standard chemical symbols bank
+            const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ2345678()".split('');
+
+            alphabet.forEach(char => {
+                const btn = document.createElement('button');
+                const isGuessed = gameState.guessedLetters.has(char);
+                const isCorrect = isGuessed && formulaChars.has(char);
+
+                btn.className = `key-btn py-2.5 sm:py-3 rounded-xl font-mono font-bold text-sm sm:text-base border transition ${
+                    isCorrect
+                        ? 'bg-emerald-600 text-white border-emerald-400 glow-green'
+                        : isGuessed
+                        ? 'bg-slate-900 text-slate-600 border-slate-800 cursor-not-allowed opacity-40'
+                        : 'bg-slate-800/90 hover:bg-slate-700 text-gray-200 border-slate-700/80 hover:border-cyan-400/50'
+                }`;
+
+                btn.textContent = char;
+                btn.disabled = isGuessed;
+
+                btn.addEventListener('click', () => handleKeyPress(char));
+                keyboardContainer.appendChild(btn);
+            });
+        }
+
+        function handleKeyPress(char) {
+            if (gameState.phase !== 1 || gameState.guessedLetters.has(char)) return;
+
+            gameState.guessedLetters.add(char);
+            const formulaChars = new Set(getFormulaChars(gameState.currentMolecule.formula));
+
+            if (formulaChars.has(char)) {
+                playTone('correct');
+                renderFormulaSlots();
+                renderKeyboard();
+
+                // Check if all formula letters guessed
+                const allGuessed = getFormulaChars(gameState.currentMolecule.formula).every(c => gameState.guessedLetters.has(c));
+                if (allGuessed) {
+                    setTimeout(transitionToPhase2, 400);
+                }
+            } else {
+                playTone('wrong');
+                gameState.wrongAttempts++;
+                renderHangman();
+                renderLives();
+                renderKeyboard();
+
+                if (gameState.wrongAttempts >= gameState.maxAttempts) {
+                    setTimeout(() => triggerGameOver("¡Te has quedado sin intentos en la formulación!"), 300);
+                }
+            }
+        }
+
+        function renderLives() {
+            const container = document.getElementById('lives-container');
+            container.innerHTML = '';
+            const remaining = gameState.maxAttempts - gameState.wrongAttempts;
+
+            for (let i = 0; i < gameState.maxAttempts; i++) {
+                const heart = document.createElement('i');
+                if (i < remaining) {
+                    heart.className = 'fa-solid fa-heart text-red-500 text-sm animate-pulse';
+                } else {
+                    heart.className = 'fa-regular fa-heart text-slate-700 text-sm';
+                }
+                container.appendChild(heart);
+            }
+        }
+
+        function renderHangman() {
+            const parts = ['part-head', 'part-body', 'part-arm-left', 'part-arm-right', 'part-leg-left', 'part-leg-right'];
+            
+            parts.forEach((partId, idx) => {
+                const el = document.getElementById(partId);
+                if (el) {
+                    if (idx < gameState.wrongAttempts) {
+                        el.classList.remove('opacity-0');
+                        el.classList.add('opacity-100');
+                    } else {
+                        el.classList.add('opacity-0');
+                        el.classList.remove('opacity-100');
+                    }
+                }
+            });
+
+            // Smoke animation on heavy errors
+            const smoke = document.getElementById('chemical-smoke');
+            if (gameState.wrongAttempts >= 4) {
+                smoke.classList.remove('opacity-0');
+            } else {
+                smoke.classList.add('opacity-0');
+            }
+        }
+
+        function giveHint() {
+            if (gameState.hintUsed) return;
+            gameState.hintUsed = true;
+            gameState.score = Math.max(0, gameState.score - 5);
+            updateStats();
+
+            document.getElementById('hint-text').textContent = gameState.currentMolecule.hint;
+            document.getElementById('btn-hint').disabled = true;
+            document.getElementById('btn-hint').classList.add('opacity-50');
+        }
+
+        function transitionToPhase2() {
+            gameState.phase = 2;
+            playTone('win');
+
+            document.getElementById('difficulty-badge').textContent = 'Fase 2: Estados de Oxidación';
+            document.getElementById('phase-formula-container').classList.add('hidden');
+            document.getElementById('phase-oxidation-container').classList.remove('hidden');
+
+            renderOxidationInputs();
+        }
+
+        function renderOxidationInputs() {
+            const container = document.getElementById('oxidation-atoms-grid');
+            container.innerHTML = '';
+
+            const statesObj = gameState.currentMolecule.states;
+            const elements = Object.keys(statesObj);
+
+            // Allowed oxidation states selector options
+            const options = ["-3", "-2", "-1", "0", "+1", "+2", "+3", "+4", "+5", "+6", "+7"];
+
+            elements.forEach(elem => {
+                const card = document.createElement('div');
+                card.className = 'bg-slate-900 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between items-center space-y-2';
+
+                card.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-lg bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-mono font-bold flex items-center justify-center text-sm">
+                            ${elem}
+                        </span>
+                        <span class="text-xs font-semibold text-gray-300">Átomo de ${elem}</span>
+                    </div>
+
+                    <div class="w-full">
+                        <label class="text-[10px] text-gray-400 block mb-1 text-center">Estado de Oxidación:</label>
+                        <select id="select-ox-${elem}" class="w-full bg-slate-950 text-cyan-300 border border-slate-700 rounded-lg py-2 px-3 text-center font-mono font-bold focus:border-cyan-400 focus:outline-none text-sm">
+                            <option value="" disabled selected>Seleccionar...</option>
+                            ${options.map(opt => `<option value="${opt}">${opt}</option>`).join('')}
+                        </select>
+                    </div>
+                `;
+
+                container.appendChild(card);
+
+                // Add change listener for charge balance helper
+                const selectEl = card.querySelector(`#select-ox-${elem}`);
+                selectEl.addEventListener('change', (e) => {
+                    gameState.userOxidationInputs[elem] = e.target.value;
+                    updateChargeBalancePreview();
+                });
+            });
+
+            updateChargeBalancePreview();
+        }
+
+        function updateChargeBalancePreview() {
+            const previewEl = document.getElementById('charge-balance-preview');
+            const statesObj = gameState.currentMolecule.states;
+            const elements = Object.keys(statesObj);
+
+            let allSelected = true;
+            let summaryParts = [];
+
+            elements.forEach(elem => {
+                const val = gameState.userOxidationInputs[elem];
+                if (!val) {
+                    allSelected = false;
+                    summaryParts.push(`(${elem}: ?)`);
+                } else {
+                    summaryParts.push(`(${val})`);
+                }
+            });
+
+            previewEl.textContent = summaryParts.join(' + ') + ' = Molécula Neutra (0)';
+        }
+
+        function checkOxidationStates() {
+            const targetStates = gameState.currentMolecule.states;
+            const elements = Object.keys(targetStates);
+
+            let allCorrect = true;
+            let missing = false;
+
+            elements.forEach(elem => {
+                const userVal = gameState.userOxidationInputs[elem];
+                if (!userVal) missing = true;
+                if (userVal !== targetStates[elem]) {
+                    allCorrect = false;
+                }
+            });
+
+            if (missing) {
+                // Shake or warning highlight
+                playTone('wrong');
+                document.getElementById('charge-balance-preview').textContent = '⚠️ ¡Por favor asigna la valencia de todos los átomos!';
+                return;
+            }
+
+            if (allCorrect) {
+                // Victory phase completed
+                gameState.score += 50;
+                gameState.streak += 1;
+                updateStats();
+                showVictoryModal();
+            } else {
+                // Error in oxidation state assignment -> Trigger feedback modal
+                triggerGameOver("¡Error en la asignación de los Estados de Oxidación!");
+            }
+        }
+
+        function triggerGameOver(reasonText) {
+            playTone('wrong');
+            gameState.streak = 0; // Reset streak on error
+            updateStats();
+
+            const molecule = gameState.currentMolecule;
+            document.getElementById('fb-compound-name').textContent = molecule.name;
+            document.getElementById('fb-correct-formula').innerHTML = molecule.formula.replace(/(\d+)/g, '<sub>$1</sub>');
+
+            // Render correct oxidation states list
+            const oxList = document.getElementById('fb-oxidation-list');
+            oxList.innerHTML = '';
+            Object.entries(molecule.states).forEach(([elem, state]) => {
+                const badge = document.createElement('span');
+                badge.className = 'px-2.5 py-1 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-mono text-xs font-bold';
+                badge.textContent = `${elem}: ${state}`;
+                oxList.appendChild(badge);
+            });
+
+            document.getElementById('fb-explanation').textContent = `${reasonText} ${molecule.explanation}`;
+
+            // Show feedback modal
+            const modal = document.getElementById('modal-feedback');
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+        }
+
+        function closeFeedbackAndRestart() {
+            const modal = document.getElementById('modal-feedback');
+            modal.classList.add('opacity-0', 'pointer-events-none');
+            loadMolecule(gameState.currentIndex);
+        }
+
+        function showVictoryModal() {
+            playTone('win');
+            const molecule = gameState.currentMolecule;
+            document.getElementById('vic-compound').textContent = molecule.name;
+            document.getElementById('vic-formula').innerHTML = molecule.formula.replace(/(\d+)/g, '<sub>$1</sub>');
+            document.getElementById('vic-points').textContent = `+50 pts (Racha: ${gameState.streak}🔥)`;
+
+            const modal = document.getElementById('modal-victory');
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+        }
+
+        function closeVictoryAndNext() {
+            const modal = document.getElementById('modal-victory');
+            modal.classList.add('opacity-0', 'pointer-events-none');
+            gameState.currentIndex++;
+            loadMolecule(gameState.currentIndex);
+        }
+
+        function restartGame() {
+            initGame();
+        }
+
+        function nextMolecule() {
+            gameState.currentIndex++;
+            loadMolecule(gameState.currentIndex);
+        }
+
+        function populateReactionsModal() {
+            const container = document.getElementById('reactions-list-container');
+            container.innerHTML = '';
+
+            REDOX_REACTIONS.forEach((rxn, idx) => {
+                const card = document.createElement('div');
+                card.className = 'bg-slate-900/90 border border-slate-800 hover:border-cyan-500/40 rounded-xl p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 transition';
+
+                const formattedRxn = rxn.replace(/(\d+)/g, '<sub>$1</sub>');
+
+                card.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <span class="w-7 h-7 rounded-lg bg-cyan-500/20 text-cyan-300 font-mono text-xs font-bold flex items-center justify-center">
+                            ${idx + 1}
+                        </span>
+                        <span class="font-mono text-sm text-gray-200 tracking-wide">${formattedRxn}</span>
+                    </div>
+                    <span class="text-[10px] text-cyan-400 font-semibold bg-cyan-950 px-2 py-1 rounded-md border border-cyan-800/50">
+                        Oxido-Reducción
+                    </span>
+                `;
+
+                container.appendChild(card);
+            });
+        }
+
+        function openReactionsModal() {
+            const modal = document.getElementById('modal-reactions');
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+        }
+
+        function closeReactionsModal() {
+            const modal = document.getElementById('modal-reactions');
+            modal.classList.add('opacity-0', 'pointer-events-none');
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Escape Room Redox: El Laboratorio Maldito</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #050505;
+            font-family: 'Courier New', Courier, monospace;
+            color: #00ff66;
+        }
+        #gameContainer {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        canvas {
+            background-color: #0a0a0a;
+            box-shadow: 0 0 20px rgba(0, 255, 102, 0.2);
+        }
+        /* Modal UI Overlay for Chemistry Puzzles */
+        #puzzleOverlay {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 90%;
+            max-width: 650px;
+            background: rgba(10, 15, 10, 0.95);
+            border: 2px solid #00ff66;
+            box-shadow: 0 0 30px rgba(0, 255, 102, 0.5), inset 0 0 15px rgba(0, 255, 102, 0.2);
+            padding: 20px;
+            border-radius: 8px;
+            color: #00ff66;
+            z-index: 100;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        #puzzleOverlay h2 {
+            color: #ff3333;
+            text-align: center;
+            margin-bottom: 15px;
+            text-shadow: 0 0 5px #ff3333;
+            font-size: 1.4rem;
+        }
+        #puzzleOverlay p {
+            margin-bottom: 12px;
+            font-size: 0.95rem;
+            line-height: 1.4;
+        }
+        .eq-box {
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px dashed #00ff66;
+            padding: 10px;
+            margin: 10px 0;
+            text-align: center;
+            font-size: 1.1rem;
+            color: #ffff55;
+        }
+        .input-group {
+            margin: 12px 0;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .input-group label {
+            font-size: 0.85rem;
+            color: #aaa;
+        }
+        .input-group input, .input-group select {
+            background: #000;
+            border: 1px solid #00ff66;
+            color: #00ff66;
+            padding: 8px;
+            font-family: inherit;
+            font-size: 1rem;
+            border-radius: 4px;
+            outline: none;
+        }
+        .puzzle-btn {
+            background: #004411;
+            border: 1px solid #00ff66;
+            color: #00ff66;
+            padding: 10px 15px;
+            font-family: inherit;
+            font-size: 1rem;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 15px;
+            font-weight: bold;
+            transition: all 0.2s;
+        }
+        .puzzle-btn:active {
+            background: #00ff66;
+            color: #000;
+        }
+        #feedbackMsg {
+            margin-top: 10px;
+            text-align: center;
+            font-weight: bold;
+            min-height: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="gameContainer">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Overlay Interactivos para Acertijos -->
+    <div id="puzzleOverlay">
+        <h2 id="puzzleTitle">DESAFÍO REDOX</h2>
+        <div id="puzzleBody"></div>
+        <div id="feedbackMsg"></div>
+        <button class="puzzle-btn" id="puzzleSubmit">RESPONDER / DESBLOQUEAR</button>
+        <button class="puzzle-btn" id="puzzleClose" style="background:#440000; border-color:#ff3333; color:#ff3333; margin-top:5px;">CANCELAR / HUIR</button>
+    </div>
+</div>
+
+<script>
+// ============================================================================
+// CRÉDITOS Y CONFIGURACIÓN INICIAL
+// Desarrollado por: Aide Mata Munguia y Jorge Flores Mejia
+// Departamento de Química - CUCEI
+// ============================================================================
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const overlay = document.getElementById('puzzleOverlay');
+const puzzleTitle = document.getElementById('puzzleTitle');
+const puzzleBody = document.getElementById('puzzleBody');
+const feedbackMsg = document.getElementById('feedbackMsg');
+const puzzleSubmit = document.getElementById('puzzleSubmit');
+const puzzleClose = document.getElementById('puzzleClose');
+
+// --- TAMAÑO CANVAS DENTRO DEL LÍMITE ---
+const GAME_WIDTH = 800;
+const GAME_HEIGHT = 600;
+let scale = 1;
+
+function resizeCanvas() {
+    const windowWidth = window.innerWidth;
+    const windowHeight = window.innerHeight;
+    scale = Math.min(windowWidth / GAME_WIDTH, windowHeight / GAME_HEIGHT);
+    canvas.width = GAME_WIDTH * scale;
+    canvas.height = GAME_HEIGHT * scale;
+    ctx.imageSmoothingEnabled = false;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// ============================================================================
+// SINTETIZADOR DE AUDIO (WEB AUDIO API - SIN ARCHIVOS EXTERNOS)
+// ============================================================================
+let audioCtx = null;
+
+function initAudio() {
+    if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+    }
+}
+
+function playSound(type) {
+    if (!audioCtx) return;
+    try {
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'click') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(150, now);
+            gain.gain.setValueAtTime(0.1, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
+            osc.start(now);
+            osc.stop(now + 0.05);
+        } else if (type === 'error') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(110, now);
+            osc.frequency.linearRampToValueAtTime(55, now + 0.4);
+            gain.gain.setValueAtTime(0.3, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+            osc.start(now);
+            osc.stop(now + 0.4);
+        } else if (type === 'success') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(440, now);
+            osc.frequency.setValueAtTime(880, now + 0.1);
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+            osc.start(now);
+            osc.stop(now + 0.3);
+        } else if (type === 'item') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(587.33, now);
+            osc.frequency.setValueAtTime(880, now + 0.08);
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+            osc.start(now);
+            osc.stop(now + 0.25);
+        }
+    } catch(e) { console.log(e); }
+}
+
+// Drone de fondo para atmósfera de terror
+let droneGain = null;
+function startDrone() {
+    if (!audioCtx || droneGain) return;
+    const osc = audioCtx.createOscillator();
+    droneGain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(45, audioCtx.currentTime); // Sub-bass
+    
+    // Filtro pasa bajas para sonido oscuro
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(120, audioCtx.currentTime);
+
+    osc.connect(filter);
+    filter.connect(droneGain);
+    droneGain.connect(audioCtx.destination);
+    
+    droneGain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+    osc.start();
+}
+
+// ============================================================================
+// ESTADO DEL JUEGO Y SISTEMA DE JUGADOR / CORDURA / TIEMPO
+// ============================================================================
+let gameState = 'START'; // START, PLAYING, PUZZLE, GAMEOVER, WIN
+let timer = 900; // 15 Minutos en segundos
+let sanity = 100; // 0 - 100%
+let activePuzzleObj = null;
+
+const player = {
+    x: 400,
+    y: 300,
+    size: 20,
+    speed: 3,
+    room: 'Hall',
+    inventory: []
+};
+
+// Controles
+const keys = {};
+const touchDir = { x: 0, y: 0 };
+let touchActive = false;
+let joystickBase = { x: 100, y: 500, r: 40 };
+let joystickStick = { x: 100, y: 500, r: 20 };
+let actionBtn = { x: 700, y: 500, r: 35 };
+
+// ============================================================================
+// MAPA Y HABITACIONES
+// ============================================================================
+const rooms = {
+    'Hall': {
+        name: 'Vestíbulo Principal',
+        color: '#111811',
+        doors: [
+            { target: 'OxidationLab', x: 750, y: 270, w: 30, h: 60, text: 'Lab. Oxidación (Nivel 1)' },
+            { target: 'RedoxRoom', x: 370, y: 50, w: 60, h: 30, text: 'Sala Redox (Nivel 2)' }
+        ],
+        puzzles: [
+            {
+                id: 'p_sanity1', x: 200, y: 150, radius: 25, label: 'Botiquín de Cordura', solved: false, type: 'item',
+                action: () => {
+                    sanity = Math.min(100, sanity + 30);
+                    playSound('item');
+                    alert('¡Encontraste una solución estabilizadora! Cordura +30%');
+                }
+            }
+        ]
+    },
+    'OxidationLab': {
+        name: 'Laboratorio de Estados de Oxidación',
+        color: '#181111',
+        doors: [
+            { target: 'Hall', x: 20, y: 270, w: 30, h: 60, text: 'Regresar al Vestíbulo' },
+            { target: 'StoichLab', x: 370, y: 550, w: 60, h: 30, text: 'Lab. Estequiometría (Final)' }
+        ],
+        puzzles: [
+            {
+                id: 'p_ox1', x: 400, y: 200, radius: 30, label: 'Terminal de Valencia: MnO4-', solved: false, type: 'quiz',
+                title: 'NIVEL 1: ESTADO DE OXIDACIÓN',
+                body: `
+                    <p>Para desactivar la alarma de gas, analiza el anión permanganato:</p>
+                    <div class="eq-box">MnO₄⁻</div>
+                    <div class="input-group">
+                        <label>1. ¿Cuál es el estado de oxidación del Manganeso (Mn)?</label>
+                        <input type="number" id="ans_ox_mn" placeholder="Ej. 7">
+                    </div>
+                    <div class="input-group">
+                        <label>2. En la reacción MnO₄⁻ → Mn²⁺, ¿el manganeso se oxida o se reduce?</label>
+                        <select id="ans_ox_type">
+                            <option value="">-- Selecciona --</option>
+                            <option value="reduce">Se reduce (Agente Oxidante)</option>
+                            <option value="oxida">Se oxida (Agente Reductor)</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label>3. ¿Cuántos electrones se ganan/pierden por átomo de Mn?</label>
+                        <input type="number" id="ans_ox_e" placeholder="Ej. 5">
+                    </div>
+                `,
+                validate: () => {
+                    const mn = document.getElementById('ans_ox_mn').value.trim();
+                    const type = document.getElementById('ans_ox_type').value;
+                    const e = document.getElementById('ans_ox_e').value.trim();
+                    return (mn === '7' || mn === '+7') && type === 'reduce' && e === '5';
+                },
+                hint: 'Recuerda: O tiene valencia -2. El total debe dar -1. Mn(+7) a Mn(+2) gana 5 e-.'
+            }
+        ]
+    },
+    'RedoxRoom': {
+        name: 'Camara de Transparencia Electrónica',
+        color: '#111118',
+        doors: [
+            { target: 'Hall', x: 370, y: 550, w: 60, h: 30, text: 'Regresar al Vestíbulo' }
+        ],
+        puzzles: [
+            {
+                id: 'p_redox1', x: 500, y: 300, radius: 30, label: 'Reactor Redox: Fe²⁺ + Cr₂O₇²⁻', solved: false, type: 'quiz',
+                title: 'NIVEL 2: BALANCE POR ESTADO DE OXIDACIÓN',
+                body: `
+                    <p>Ajusta los electrones de la reacción redox en medio ácido (solo elementos que cambian valencia):</p>
+                    <div class="eq-box">Fe²⁺ + Cr₂O₇²⁻ → Fe³⁺ + Cr³⁺</div>
+                    <div class="input-group">
+                        <label>1. Cambios de valencia:</label>
+                        <p style="font-size:0.8rem; color:#888">Fe: +2 a +3 | Cr: +6 a +3</p>
+                    </div>
+                    <div class="input-group">
+                        <label>2. ¿Cuántos e⁻ pierde CADA Fe y cuántos e⁻ gana CADA Cr₂O₇²⁻ (2 átomos de Cr)?</label>
+                        <input type="text" id="ans_e_ratio" placeholder="Formato: Fe pierde X, Cr2O7 gana Y (Ej: 1,6)">
+                    </div>
+                    <div class="input-group">
+                        <label>3. ¿Cuál es el coeficiente del Fe²⁺ en la ecuación balanceada?</label>
+                        <input type="number" id="ans_fe_coef" placeholder="Ej. 6">
+                    </div>
+                `,
+                validate: () => {
+                    const ratio = document.getElementById('ans_e_ratio').value.replaceAll(' ','');
+                    const coef = document.getElementById('ans_fe_coef').value.trim();
+                    return (ratio === '1,6' || ratio === '1;6') && coef === '6';
+                },
+                hint: 'Cada Cr(+6) gana 3 e-. Como hay 2 Cr en Cr2O7, son 6 e- ganados en total. El Fe pierde 1 e-.'
+            }
+        ]
+    },
+    'StoichLab': {
+        name: 'Cámara de Escape: Estequiometría',
+        color: '#1a1100',
+        doors: [
+            { target: 'OxidationLab', x: 370, y: 20, w: 60, h: 30, text: 'Lab. Oxidación' }
+        ],
+        puzzles: [
+            {
+                id: 'p_final', x: 400, y: 300, radius: 35, label: 'COMPUTADORA DE ESCAPE FINAL', solved: false, type: 'quiz',
+                title: 'NIVEL FINAL: ESTEQUIOMETRÍA Y RENDIMIENTO',
+                body: `
+                    <p>Abre la escotilla final calculando la síntesis del compuesto de escape:</p>
+                    <div class="eq-box">Reacción: A + 2B → C</div>
+                    <p style="font-size:0.85rem;">Datos: Se mezclan <b>2.0 moles de A</b> y <b>3.0 moles de B</b>. (P.M. de C = 100 g/mol). Al final del experimento se obtienen en el laboratorio <b>120 gramos reales de C</b>.</p>
+                    <div class="input-group">
+                        <label>1. ¿Cuál es el Reactivo Limitante (A o B)?</label>
+                        <input type="text" id="ans_rl" placeholder="A o B">
+                    </div>
+                    <div class="input-group">
+                        <label>2. ¿Cuántos gramos TEÓRICOS del Producto C se deberían producir?</label>
+                        <input type="number" id="ans_g_teorico" placeholder="Gramos teóricos">
+                    </div>
+                    <div class="input-group">
+                        <label>3. ¿Cuál es el Porcentaje de Rendimiento (%Masa) de la reacción?</label>
+                        <input type="number" id="ans_rendimiento" placeholder="% de rendimiento">
+                    </div>
+                `,
+                validate: () => {
+                    const rl = document.getElementById('ans_rl').value.trim().toUpperCase();
+                    const g = document.getElementById('ans_g_teorico').value.trim();
+                    const rend = document.getElementById('ans_rendimiento').value.trim();
+                    // 2 mol A necesita 4 mol B. Solo hay 3 mol B -> B es limitante.
+                    // 3 mol B produce 1.5 mol C. 1.5 mol * 100 g/mol = 150g teóricos.
+                    // Rendimiento: (120g / 150g) * 100 = 80%
+                    return rl === 'B' && g === '150' && rend === '80';
+                },
+                hint: '2 mol A necesitan 4 mol B. Como solo hay 3 mol B, B limita la reacción. Rendimiento = (120 / Teórico) * 100.'
+            }
+        ]
+    }
+};
+
+// ============================================================================
+// SISTEMA DE INPUTS (TECLADO Y TÁCTIL)
+// ============================================================================
+window.addEventListener('keydown', e => {
+    initAudio();
+    startDrone();
+    keys[e.key.toLowerCase()] = true;
+    if (e.key === 'e' || e.key === 'E' || e.key === ' ') {
+        interact();
+    }
+});
+window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+// Touch / Mouse Handling en Canvas
+canvas.addEventListener('pointerdown', handlePointerDown);
+canvas.addEventListener('pointermove', handlePointerMove);
+canvas.addEventListener('pointerup', handlePointerUp);
+canvas.addEventListener('pointercancel', handlePointerUp);
+
+function getCanvasCoords(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+        x: (e.clientX - rect.left) / scale,
+        y: (e.clientY - rect.top) / scale
+    };
+}
+
+function handlePointerDown(e) {
+    initAudio();
+    startDrone();
+    if (gameState !== 'PLAYING') return;
+
+    const pos = getCanvasCoords(e);
+
+    // Click Joystick
+    const distJ = Math.hypot(pos.x - joystickBase.x, pos.y - joystickBase.y);
+    if (distJ < joystickBase.r * 1.5) {
+        touchActive = true;
+        updateJoystick(pos);
+        return;
+    }
+
+    // Click Botón Acción
+    const distA = Math.hypot(pos.x - actionBtn.x, pos.y - actionBtn.y);
+    if (distA < actionBtn.r * 1.3) {
+        interact();
+        return;
+    }
+}
+
+function handlePointerMove(e) {
+    if (!touchActive || gameState !== 'PLAYING') return;
+    const pos = getCanvasCoords(e);
+    updateJoystick(pos);
+}
+
+function handlePointerUp() {
+    touchActive = false;
+    touchDir.x = 0;
+    touchDir.y = 0;
+    joystickStick.x = joystickBase.x;
+    joystickStick.y = joystickBase.y;
+}
+
+function updateJoystick(pos) {
+    const dx = pos.x - joystickBase.x;
+    const dy = pos.y - joystickBase.y;
+    const angle = Math.atan2(dy, dx);
+    const dist = Math.min(Math.hypot(dx, dy), joystickBase.r);
+
+    joystickStick.x = joystickBase.x + Math.cos(angle) * dist;
+    joystickStick.y = joystickBase.y + Math.sin(angle) * dist;
+
+    touchDir.x = (Math.cos(angle) * dist) / joystickBase.r;
+    touchDir.y = (Math.sin(angle) * dist) / joystickBase.r;
+}
+
+// ============================================================================
+// LÓGICA DE INTERACCIÓN Y ACERTIJOS
+// ============================================================================
+function interact() {
+    if (gameState !== 'PLAYING') return;
+    const currentRoom = rooms[player.room];
+
+    // Verificar Acertijos
+    for (let p of currentRoom.puzzles) {
+        const dist = Math.hypot(player.x - p.x, player.y - p.y);
+        if (dist < p.radius + player.size) {
+            if (p.type === 'item') {
+                p.action();
+                return;
+            } else if (p.type === 'quiz') {
+                openPuzzle(p);
+                return;
+            }
+        }
+    }
+}
+
+function openPuzzle(puzzleObj) {
+    activePuzzleObj = puzzleObj;
+    gameState = 'PUZZLE';
+    puzzleTitle.innerText = puzzleObj.title;
+    puzzleBody.innerHTML = puzzleObj.body;
+    feedbackMsg.innerText = '';
+    feedbackMsg.style.color = '#00ff66';
+    overlay.style.display = 'block';
+}
+
+puzzleClose.addEventListener('click', () => {
+    playSound('click');
+    overlay.style.display = 'none';
+    gameState = 'PLAYING';
+});
+
+puzzleSubmit.addEventListener('click', () => {
+    if (!activePuzzleObj) return;
+
+    if (activePuzzleObj.validate()) {
+        playSound('success');
+        feedbackMsg.style.color = '#00ff66';
+        feedbackMsg.innerText = '¡DESAFÍO COMPLETADO! CÓDIGO ACEPTADO.';
+        activePuzzleObj.solved = true;
+        
+        setTimeout(() => {
+            overlay.style.display = 'none';
+            gameState = 'PLAYING';
+            if (activePuzzleObj.id === 'p_final') {
+                gameState = 'WIN';
+            }
+        }, 1200);
+    } else {
+        playSound('error');
+        sanity -= 15;
+        timer -= 30; // Penalización de tiempo
+        feedbackMsg.style.color = '#ff3333';
+        feedbackMsg.innerText = `¡ERROR QUÍMICO! ${activePuzzleObj.hint} (-15% Cordura, -30s Tiempo)`;
+    }
+});
+
+// ============================================================================
+// LOOP PRINCIPAL Y RENDERIZADO (CANVAS)
+// ============================================================================
+let lastTime = performance.now();
+
+function gameLoop(now) {
+    const dt = (now - lastTime) / 1000;
+    lastTime = now;
+
+    update(dt);
+    render();
+
+    requestAnimationFrame(gameLoop);
+}
+
+function update(dt) {
+    if (gameState === 'PLAYING') {
+        // Temporizador
+        timer -= dt;
+        if (timer <= 0 || sanity <= 0) {
+            gameState = 'GAMEOVER';
+        }
+
+        // Movimiento Jugador
+        let moveX = 0;
+        let moveY = 0;
+
+        if (keys['w'] || keys['arrowup']) moveY -= 1;
+        if (keys['s'] || keys['arrowdown']) moveY += 1;
+        if (keys['a'] || keys['arrowleft']) moveX -= 1;
+        if (keys['d'] || keys['arrowright']) moveX += 1;
+
+        if (touchActive) {
+            moveX = touchDir.x;
+            moveY = touchDir.y;
+        }
+
+        // Normalización
+        const len = Math.hypot(moveX, moveY);
+        if (len > 0) {
+            const currentSpeed = player.speed * (sanity < 30 ? 0.7 : 1.0); // Lentitud si baja cordura
+            player.x += (moveX / (len > 1 ? len : 1)) * currentSpeed;
+            player.y += (moveY / (len > 1 ? len : 1)) * currentSpeed;
+        }
+
+        // Colisiones con Paredes Canvas
+        player.x = Math.max(player.size, Math.min(GAME_WIDTH - player.size, player.x));
+        player.y = Math.max(player.size, Math.min(GAME_HEIGHT - player.size, player.y));
+
+        // Transición de Puertas
+        const currentRoom = rooms[player.room];
+        for (let door of currentRoom.doors) {
+            if (player.x > door.x && player.x < door.x + door.w &&
+                player.y > door.y && player.y < door.y + door.h) {
+                
+                // Verificar si la habitación requiere resolver acertijos anteriores
+                if (door.target === 'StoichLab' && !rooms['OxidationLab'].puzzles[0].solved) {
+                    playSound('error');
+                    alert('La puerta a Estequiometría está sellada. Debes completar el desafío de Oxidación.');
+                    player.y -= 20;
+                    return;
+                }
+
+                playSound('click');
+                player.room = door.target;
+                player.x = GAME_WIDTH / 2;
+                player.y = GAME_HEIGHT / 2;
+                break;
+            }
+        }
+    }
+}
+
+function render() {
+    ctx.save();
+    ctx.scale(scale, scale);
+
+    // Limpiar pantalla
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+    if (gameState === 'START') {
+        renderStartScreen();
+        ctx.restore();
+        return;
+    }
+
+    if (gameState === 'GAMEOVER') {
+        renderGameOverScreen();
+        ctx.restore();
+        return;
+    }
+
+    if (gameState === 'WIN') {
+        renderWinScreen();
+        ctx.restore();
+        return;
+    }
+
+    const room = rooms[player.room];
+
+    // Fondo Habitación
+    ctx.fillStyle = room.color;
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+    // Dibujar Rejilla / Suelo
+    ctx.strokeStyle = 'rgba(0, 255, 102, 0.05)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < GAME_WIDTH; x += 40) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, GAME_HEIGHT); ctx.stroke();
+    }
+    for (let y = 0; y < GAME_HEIGHT; y += 40) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(GAME_WIDTH, y); ctx.stroke();
+    }
+
+    // Puertas
+    ctx.fillStyle = '#00ff66';
+    for (let door of room.doors) {
+        ctx.fillRect(door.x, door.y, door.w, door.h);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '10px Courier New';
+        ctx.fillText(door.text, door.x - 10, door.y - 5);
+        ctx.fillStyle = '#00ff66';
+    }
+
+    // Puzzles / Acertijos en la Habitación
+    for (let p of room.puzzles) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fillStyle = p.solved ? '#008833' : '#ff3333';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '12px Courier New';
+        ctx.textAlign = 'center';
+        ctx.fillText(p.label, p.x, p.y - p.radius - 5);
+    }
+
+    // Jugador
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, player.size, 0, Math.PI * 2);
+    ctx.fillStyle = '#00ffff';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+
+    // EFECTOS VISUALES DE CORDURA BAJA
+    if (sanity < 70) {
+        // Parpadeo / Sombra de terror
+        const alpha = Math.sin(Date.now() * 0.005) * 0.15 + (1 - sanity / 100) * 0.5;
+        ctx.fillStyle = `rgba(255, 0, 0, ${Math.max(0, alpha)})`;
+        ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    }
+
+    // Iluminación Dinámica (Linterna del jugador)
+    const gradient = ctx.createRadialGradient(
+        player.x, player.y, player.size,
+        player.x, player.y, 180 + (sanity * 1.2)
+    );
+    gradient.addColorStop(0, 'rgba(0,0,0,0)');
+    gradient.addColorStop(1, 'rgba(0,0,0,0.95)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+    // CONTROLES TÁCTILES DIBUJADOS EN CANVAS (JOYSTICK Y BOTÓN)
+    // Joystick Base
+    ctx.beginPath();
+    ctx.arc(joystickBase.x, joystickBase.y, joystickBase.r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 255, 102, 0.15)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0, 255, 102, 0.4)';
+    ctx.stroke();
+
+    // Joystick Palanca
+    ctx.beginPath();
+    ctx.arc(joystickStick.x, joystickStick.y, joystickStick.r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 255, 102, 0.5)';
+    ctx.fill();
+
+    // Botón de Acción
+    ctx.beginPath();
+    ctx.arc(actionBtn.x, actionBtn.y, actionBtn.r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 51, 51, 0.3)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 51, 51, 0.6)';
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '14px Courier New';
+    ctx.textAlign = 'center';
+    ctx.fillText('ACCION', actionBtn.x, actionBtn.y + 5);
+
+    // HUD / INTERFAZ SUPERIOR
+    renderHUD();
+
+    ctx.restore();
+}
+
+function renderHUD() {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+    ctx.fillRect(0, 0, GAME_WIDTH, 40);
+
+    ctx.font = '14px Courier New';
+    ctx.textAlign = 'left';
+
+    // Temporizador
+    const min = Math.floor(Math.max(0, timer) / 60);
+    const sec = Math.floor(Math.max(0, timer) % 60);
+    const timeStr = `${min}:${sec < 10 ? '0' : ''}${sec}`;
+    ctx.fillStyle = timer < 120 ? '#ff3333' : '#00ff66';
+    ctx.fillText(`TIEMPO: ${timeStr}`, 15, 25);
+
+    // Barra de Cordura
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(`CORDURA:`, 200, 25);
+    ctx.fillStyle = '#222';
+    ctx.fillRect(280, 12, 120, 16);
+    ctx.fillStyle = sanity > 50 ? '#00ff66' : (sanity > 25 ? '#ffff00' : '#ff3333');
+    ctx.fillRect(280, 12, Math.max(0, sanity) * 1.2, 16);
+
+    // Habitación actual
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(`SALA: ${rooms[player.room].name}`, 430, 25);
+}
+
+function renderStartScreen() {
+    ctx.fillStyle = '#050a05';
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ff3333';
+    ctx.font = '26px Courier New';
+    ctx.fillText('ESCAPE ROOM: EL LABORATORIO MALDITO', GAME_WIDTH / 2, 120);
+
+    ctx.fillStyle = '#00ff66';
+    ctx.font = '16px Courier New';
+    ctx.fillText('BALANCEO REDOX Y ESTEQUIOMETRÍA', GAME_WIDTH / 2, 160);
+
+    ctx.fillStyle = '#aaa';
+    ctx.font = '13px Courier New';
+    ctx.fillText('Desarrollado por:', GAME_WIDTH / 2, 220);
+    ctx.fillStyle = '#fff';
+    ctx.fillText('Aide Mata Munguia y Jorge Flores Mejia', GAME_WIDTH / 2, 245);
+    ctx.fillStyle = '#888';
+    ctx.fillText('Departamento de Química - CUCEI', GAME_WIDTH / 2, 270);
+
+    ctx.fillStyle = '#ffff55';
+    ctx.font = '14px Courier New';
+    ctx.fillText('Usa el Joystick Táctil o WASD/Flechas para moverte.', GAME_WIDTH / 2, 340);
+    ctx.fillText('Presiona el Botón ACCIÓN o Tecla E para interactuar.', GAME_WIDTH / 2, 365);
+
+    ctx.fillStyle = '#00ff66';
+    ctx.fillRect(GAME_WIDTH / 2 - 120, 430, 240, 50);
+    ctx.fillStyle = '#000';
+    ctx.font = 'bold 18px Courier New';
+    ctx.fillText('INICIAR ESCAPE', GAME_WIDTH / 2, 460);
+}
+
+function renderGameOverScreen() {
+    ctx.fillStyle = '#1a0000';
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ff3333';
+    ctx.font = '32px Courier New';
+    ctx.fillText('¡HAS COLAPSADO!', GAME_WIDTH / 2, 200);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '16px Courier New';
+    ctx.fillText('El gas tóxico o el colapso mental te han atrapado.', GAME_WIDTH / 2, 260);
+
+    ctx.fillStyle = '#00ff66';
+    ctx.fillText('Toca para reiniciar el experimento', GAME_WIDTH / 2, 380);
+}
+
+function renderWinScreen() {
+    ctx.fillStyle = '#001a0a';
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#00ff66';
+    ctx.font = '30px Courier New';
+    ctx.fillText('¡HAS ESCAPADO DEL LABORATORIO!', GAME_WIDTH / 2, 180);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '15px Courier New';
+    ctx.fillText(`Tiempo restante: ${Math.floor(timer)} segundos`, GAME_WIDTH / 2, 240);
+    ctx.fillText(`Cordura final: ${Math.floor(sanity)}%`, GAME_WIDTH / 2, 270);
+
+    ctx.fillStyle = '#ffff55';
+    ctx.fillText('¡Felicidades! Has demostrado dominio de Redox y Estequiometría.', GAME_WIDTH / 2, 330);
+
+    ctx.fillStyle = '#aaa';
+    ctx.fillText('CUCEI - Departamento de Química', GAME_WIDTH / 2, 420);
+}
+
+// Iniciar Juego al Clic en Start
+canvas.addEventListener('click', (e) => {
+    const pos = getCanvasCoords(e);
+    if (gameState === 'START') {
+        if (pos.x > GAME_WIDTH / 2 - 120 && pos.x < GAME_WIDTH / 2 + 120 &&
+            pos.y > 430 && pos.y < 480) {
+            initAudio();
+            startDrone();
+            playSound('success');
+            gameState = 'PLAYING';
+        }
+    } else if (gameState === 'GAMEOVER' || gameState === 'WIN') {
+        // Reiniciar
+        timer = 900;
+        sanity = 100;
+        player.x = 400;
+        player.y = 300;
+        player.room = 'Hall';
+        for (let r in rooms) {
+            rooms[r].puzzles.forEach(p => p.solved = false);
+        }
+        gameState = 'PLAYING';
+    }
+});
+
+// Iniciar Bucle
+requestAnimationFrame(gameLoop);
+
+</script>
+</body>
+</html>

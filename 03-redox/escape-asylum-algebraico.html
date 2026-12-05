@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full bg-slate-950 text-slate-100 selection:bg-red-900 selection:text-white">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    
+    <!-- iOS Specific Web App / Standalone Launch Tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Redox Asylum">
+    <meta name="format-detection" content="telephone=no">
+    
+    <title>The Redox Asylum: Escape from the Lab (iOS Edition)</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        horror: {
+                            900: '#0a0304',
+                            800: '#1a080a',
+                            700: '#340d10',
+                            red: '#e11d48',
+                            green: '#10b981',
+                            toxic: '#22c55e',
+                            amber: '#f59e0b',
+                            blood: '#880808'
+                        }
+                    },
+                    fontFamily: {
+                        mono: ['Courier New', 'Courier', 'monospace'],
+                        sans: ['-apple-system', 'BlinkMacSystemFont', 'Inter', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        /* Prevent selection & rubber-band bouncing on iOS */
+        html, body {
+            touch-action: manipulation;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none;
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        /* Essential for iOS inputs: 16px minimum stops Safari from forcing screen zoom on focus */
+        input, select, button, textarea {
+            font-size: 16px !important;
+            touch-action: manipulation;
+            -webkit-user-select: text;
+            user-select: text;
+        }
+
+        /* Safe area support for iPhone notch & Home bar */
+        .ios-safe-top {
+            padding-top: max(0.75rem, env(safe-area-inset-top));
+        }
+        .ios-safe-bottom {
+            padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+        }
+        .ios-safe-left {
+            padding-left: max(1rem, env(safe-area-inset-left));
+        }
+        .ios-safe-right {
+            padding-right: max(1rem, env(safe-area-inset-right));
+        }
+
+        /* Smooth iOS scrolling container */
+        .ios-scroll {
+            -webkit-overflow-scrolling: touch;
+            scroll-behavior: smooth;
+        }
+
+        @keyframes flicker {
+            0%, 100% { opacity: 1; }
+            42% { opacity: 0.3; }
+            45% { opacity: 0.2; }
+            46% { opacity: 1; }
+            81% { opacity: 0.2; }
+            82% { opacity: 1; }
+        }
+        .animate-flicker {
+            animation: flicker 4s infinite;
+        }
+    </style>
+</head>
+<body class="h-full w-full bg-black text-slate-100 flex flex-col justify-between overflow-hidden">
+
+    <!-- Main Full Screen Container -->
+    <div id="game-wrapper" class="relative w-full h-full flex flex-col overflow-hidden ios-safe-left ios-safe-right">
+        
+        <!-- Canvas Layer for Ambient Graphics -->
+        <canvas id="bgCanvas" class="absolute inset-0 z-0 w-full h-full pointer-events-none"></canvas>
+
+        <!-- Jumpscare & Flash Overlay -->
+        <div id="horrorFlash" class="absolute inset-0 bg-red-600/0 pointer-events-none z-40 transition-all duration-100"></div>
+
+        <!-- Top Status Bar for iPhone / iPad -->
+        <header class="relative z-10 bg-slate-950/90 backdrop-blur-md border-b border-red-950/60 p-3 px-4 flex items-center justify-between text-xs sm:text-sm ios-safe-top">
+            <div class="flex items-center space-x-2">
+                <span class="inline-block w-2.5 h-2.5 rounded-full bg-red-600 animate-ping"></span>
+                <h1 class="font-mono font-bold text-red-500 tracking-wider text-sm sm:text-base uppercase">
+                    REDOX ASYLUM
+                </h1>
+                <span id="roomTitleTag" class="hidden sm:inline-block px-2 py-0.5 rounded bg-red-950/80 border border-red-800/50 text-red-300 font-mono text-xs">
+                    Habitación 1
+                </span>
+            </div>
+
+            <!-- Stats Bar -->
+            <div id="gameStatsBar" class="hidden flex items-center space-x-3 sm:space-x-6 font-mono">
+                <div class="flex items-center space-x-1 sm:space-x-2">
+                    <span class="text-slate-400 text-[10px] sm:text-xs">GAS:</span>
+                    <div class="w-16 sm:w-28 h-2.5 bg-slate-900 border border-slate-700 rounded-full overflow-hidden">
+                        <div id="gasBar" class="h-full bg-emerald-500 w-0 transition-all duration-500"></div>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-1">
+                    <span id="timerDisplay" class="text-red-500 font-bold text-sm sm:text-base animate-pulse">15:00</span>
+                </div>
+                <button id="btnAudioToggle" class="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-300 text-xs active:bg-slate-800">
+                    🔊
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Content Viewport -->
+        <main class="relative z-10 flex-1 flex flex-col justify-center items-center p-3 sm:p-6 overflow-y-auto ios-scroll">
+
+            <!-- SCREEN 1: MAIN MENU & INSTALL GUIDE FOR iOS -->
+            <div id="screenMainMenu" class="max-w-xl w-full bg-slate-950/95 border border-red-900/60 p-5 sm:p-8 rounded-2xl backdrop-blur-md shadow-2xl text-center flex flex-col items-center space-y-5 animate-flicker my-auto">
+                <div class="space-y-1">
+                    <p class="text-red-500 font-mono tracking-widest text-[11px] uppercase">Escape Room Químico Touch</p>
+                    <h2 class="text-2xl sm:text-4xl font-mono font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-rose-500 to-amber-500">
+                        THE REDOX ASYLUM
+                    </h2>
+                    <p class="text-slate-400 text-xs max-w-sm mx-auto pt-1">
+                        Atrapado en un laboratorio. Resuelve balances redox por el método algebraico de sustitución y cálculos estequiométricos para escapar.
+                    </p>
+                </div>
+
+                <!-- Authors Credit Box -->
+                <div class="w-full bg-red-950/40 border border-red-900/50 p-3.5 rounded-xl text-left font-mono text-xs space-y-1 text-slate-300">
+                    <div class="flex justify-between border-b border-red-900/40 pb-1 mb-1 font-bold text-red-400 text-[11px]">
+                        <span>CRÉDITOS ACADÉMICOS</span>
+                        <span>CUCEI</span>
+                    </div>
+                    <p><span class="text-slate-500">Autores:</span> <strong class="text-white">Aide Mata Munguia & Jorge Flores Mejia</strong></p>
+                    <p><span class="text-slate-500">Institución:</span> Departamento de Química, CUCEI</p>
+                    <p><span class="text-slate-500">Nivel:</span> Licenciatura</p>
+                </div>
+
+                <!-- iOS Shortcut Help Tip -->
+                <div class="w-full bg-slate-900/80 border border-slate-800 p-3 rounded-xl text-left text-[11px] text-slate-400 font-mono flex items-center space-x-2">
+                    <span class="text-lg">📱</span>
+                    <span><strong>Tip para iPhone / iPad:</strong> Toca el botón <em>Compartir</em> en Safari y elige <em>"Agregar a pantalla de inicio"</em> para jugar en pantalla completa.</span>
+                </div>
+
+                <div class="flex flex-col sm:flex-row space-y-2.5 sm:space-y-0 sm:space-x-3 w-full">
+                    <button id="btnStartGame" class="w-full bg-red-700 hover:bg-red-600 active:scale-95 text-white font-bold py-3.5 px-6 rounded-xl shadow-lg transition font-mono text-sm tracking-wide flex items-center justify-center space-x-2">
+                        <span>ENTRAR AL ESCAPE ROOM</span>
+                        <span>➔</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- SCREEN 2: GAME ROOM INTERFACE -->
+            <div id="screenGameRoom" class="hidden w-full max-w-4xl h-full flex flex-col justify-between space-y-3">
+                
+                <!-- Task Header -->
+                <div class="bg-slate-950/90 border border-slate-800 p-3 rounded-xl backdrop-blur-md flex flex-wrap justify-between items-center gap-2">
+                    <div>
+                        <span id="roomSubtitle" class="text-[10px] text-red-400 font-mono tracking-widest uppercase">ETAPA 1</span>
+                        <h3 id="roomName" class="text-sm sm:text-base font-mono font-bold text-white">El Pasadizo de las Ecuaciones</h3>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <button id="btnToggleCalc" class="px-3 py-2 rounded bg-slate-900 active:bg-slate-800 border border-slate-700 text-xs font-mono text-amber-400 flex items-center space-x-1">
+                            <span>🧮 Tabla Molar</span>
+                        </button>
+                        <button id="btnHint" class="px-3 py-2 rounded bg-slate-900 active:bg-slate-800 border border-slate-700 text-xs font-mono text-cyan-400">
+                            💡 Pista
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Dynamic Workspace -->
+                <div id="roomWorkspace" class="flex-1 bg-slate-950/95 border border-red-950 p-4 rounded-2xl backdrop-blur-lg overflow-y-auto ios-scroll space-y-4 shadow-2xl">
+                    <!-- Dynamic room inputs injected via JavaScript -->
+                </div>
+
+                <!-- Inventory Footer Bar -->
+                <div class="bg-slate-950/90 border border-slate-800 p-2.5 rounded-xl backdrop-blur-md flex items-center justify-between text-xs font-mono">
+                    <div class="flex items-center space-x-2">
+                        <span class="text-slate-400 text-[10px] uppercase">EQUIPO:</span>
+                        <div id="inventorySlots" class="flex space-x-1.5">
+                            <div class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-slate-300 text-[11px]">🧪 Reactivos</div>
+                        </div>
+                    </div>
+                    <div id="roomStepIndicator" class="text-slate-400 text-[11px]">
+                        Habitación <span id="currentStepNum" class="text-white font-bold">1</span> / 4
+                    </div>
+                </div>
+            </div>
+
+            <!-- SCREEN 3: VICTORY SCREEN -->
+            <div id="screenVictory" class="hidden max-w-md w-full bg-slate-950/95 border border-emerald-900/80 p-6 sm:p-8 rounded-2xl backdrop-blur-md text-center space-y-5 my-auto">
+                <div class="text-emerald-500 font-mono text-5xl animate-bounce">🔓</div>
+                <h2 class="text-2xl font-mono font-bold text-emerald-400">¡ESCAPASTE DEL LABORATORIO!</h2>
+                <p class="text-slate-300 text-xs leading-relaxed">
+                    Demostraste dominio excepcional en el balanceo algebraico por sustitución sistemática y cálculos estequiométricos de laboratorio.
+                </p>
+                <div id="victoryStats" class="bg-slate-900/90 p-3.5 rounded-xl text-left font-mono text-xs space-y-1.5 border border-slate-800 text-slate-300">
+                    <!-- Stats summary populated by JS -->
+                </div>
+                <button id="btnRestartGame" class="w-full bg-emerald-700 active:bg-emerald-600 text-white font-bold py-3.5 rounded-xl font-mono text-sm transition">
+                    JUGAR DE NUEVO (NUEVA REACCIÓN)
+                </button>
+            </div>
+
+            <!-- SCREEN 4: GAME OVER SCREEN -->
+            <div id="screenGameOver" class="hidden max-w-md w-full bg-slate-950/95 border border-red-900/80 p-6 sm:p-8 rounded-2xl backdrop-blur-md text-center space-y-5 my-auto">
+                <div class="text-red-600 font-mono text-5xl">☠️</div>
+                <h2 class="text-2xl font-mono font-bold text-red-500">TE QUEDASTE SIN TIEMPO</h2>
+                <p id="gameOverReason" class="text-slate-300 text-xs">
+                    El gas tóxico inundó la sala antes de completar la secuencia de calibración.
+                </p>
+                <button id="btnRetryGame" class="w-full bg-red-700 active:bg-red-600 text-white font-bold py-3.5 rounded-xl font-mono text-sm transition">
+                    REINTENTAR ESCAPE
+                </button>
+            </div>
+
+        </main>
+
+        <!-- MODAL: Calculator & Molar Mass -->
+        <div id="calcModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 ios-safe-bottom">
+            <div class="bg-slate-950 border border-slate-800 w-full max-w-md rounded-2xl p-4 shadow-2xl flex flex-col space-y-3 my-auto">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <h3 class="font-mono text-xs text-amber-400 font-bold">🧮 TABLA MOLAR Y CALCULADORA</h3>
+                    <button id="btnCloseCalc" class="text-slate-400 active:text-white font-bold p-1 px-2 text-sm">✕</button>
+                </div>
+                
+                <div class="space-y-3 font-mono text-xs text-slate-300">
+                    <p class="text-slate-400 text-[11px]">Masas atómicas (g/mol):</p>
+                    <div class="grid grid-cols-4 gap-1.5 bg-slate-900 p-2.5 rounded-lg text-center text-[11px]">
+                        <div><span class="text-slate-500">K:</span> 39.10</div>
+                        <div><span class="text-slate-500">Mn:</span> 54.94</div>
+                        <div><span class="text-slate-500">O:</span> 16.00</div>
+                        <div><span class="text-slate-500">H:</span> 1.01</div>
+                        <div><span class="text-slate-500">Cl:</span> 35.45</div>
+                        <div><span class="text-slate-500">Cr:</span> 52.00</div>
+                        <div><span class="text-slate-500">S:</span> 32.06</div>
+                        <div><span class="text-slate-500">Cu:</span> 63.55</div>
+                        <div><span class="text-slate-500">N:</span> 14.01</div>
+                        <div><span class="text-slate-500">Fe:</span> 55.85</div>
+                        <div><span class="text-slate-500">Na:</span> 22.99</div>
+                        <div><span class="text-slate-500">C:</span> 12.01</div>
+                    </div>
+
+                    <!-- Calculator Input -->
+                    <div class="bg-slate-900 p-2.5 rounded-lg space-y-2">
+                        <label class="block text-slate-400 text-[11px]">Calculadora rápida:</label>
+                        <input type="text" id="calcExpr" placeholder="Ej: 158.04 * 0.2" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-white text-sm font-mono focus:border-amber-500 outline-none">
+                        <div class="flex justify-between items-center pt-1">
+                            <button id="btnEvalCalc" class="bg-amber-600 active:bg-amber-500 text-white px-3 py-1.5 rounded text-xs font-bold">Calcular</button>
+                            <span id="calcResult" class="text-amber-400 font-bold text-xs">Resultado: --</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Notification Toast -->
+        <div id="toast" class="fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50 translate-y-24 opacity-0 transition-all duration-300 w-11/12 max-w-sm bg-slate-900 border border-slate-700 text-white p-3.5 rounded-xl shadow-2xl font-mono text-xs flex items-center space-x-2.5 pointer-events-none">
+            <span id="toastIcon" class="text-base">⚠️</span>
+            <div id="toastMessage" class="text-[11px] leading-tight">Notificación...</div>
+        </div>
+    </div>
+
+    <script>
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+                this.unlocked = false;
+            }
+            // iOS Web Audio API requires unlock on direct touch gesture
+            initAndUnlock() {
+                if (!this.ctx) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContextClass) {
+                        this.ctx = new AudioContextClass();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+                this.unlocked = true;
+            }
+            playBeep(freq = 440, type = 'sine', duration = 0.15) {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch(e){}
+            }
+            playScare() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(130, this.ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(35, this.ctx.currentTime + 0.5);
+                    gain.gain.setValueAtTime(0.25, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.5);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + 0.5);
+                } catch(e){}
+            }
+            playSuccess() {
+                if (this.muted || !this.ctx) return;
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((n, i) => {
+                    setTimeout(() => this.playBeep(n, 'triangle', 0.18), i * 90);
+                });
+            }
+        }
+        const sound = new SoundEngine();
+
+        // Global unlock listener for iOS AudioContext
+        const unlockAudioOnTouch = () => {
+            sound.initAndUnlock();
+            window.removeEventListener('touchstart', unlockAudioOnTouch);
+            window.removeEventListener('click', unlockAudioOnTouch);
+        };
+        window.addEventListener('touchstart', unlockAudioOnTouch, { passive: true });
+        window.addEventListener('click', unlockAudioOnTouch, { passive: true });
+
+        const canvas = document.getElementById('bgCanvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let flickerAlpha = 0.04;
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            initParticles();
+        }
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 200));
+
+        function initParticles() {
+            particles = [];
+            const count = Math.min(40, Math.floor(canvas.width / 15));
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    radius: Math.random() * 2.5 + 1,
+                    vx: (Math.random() - 0.5) * 0.3,
+                    vy: -Math.random() * 0.4 - 0.1,
+                    alpha: Math.random() * 0.5 + 0.2
+                });
+            }
+        }
+
+        function drawBackground() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const grad = ctx.createRadialGradient(
+                canvas.width / 2, canvas.height / 2, 40,
+                canvas.width / 2, canvas.height / 2, Math.max(canvas.width, canvas.height)
+            );
+            grad.addColorStop(0, '#110508');
+            grad.addColorStop(0.6, '#070204');
+            grad.addColorStop(1, '#000000');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            if (Math.random() < 0.05) {
+                flickerAlpha = Math.random() * 0.12 + 0.02;
+            }
+            ctx.fillStyle = `rgba(225, 29, 72, ${flickerAlpha})`;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            particles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                if (p.y < 0) p.y = canvas.height;
+                if (p.x < 0) p.x = canvas.width;
+                if (p.x > canvas.width) p.x = 0;
+
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(34, 197, 94, ${p.alpha * 0.25})`;
+                ctx.fill();
+            });
+
+            requestAnimationFrame(drawBackground);
+        }
+
+        const REDOX_DATABASE = [
+            {
+                id: 'kmno4_hcl',
+                reactants: ['KMnO4', 'HCl'],
+                products: ['KCl', 'MnCl2', 'H2O', 'Cl2'],
+                letters: ['a', 'b', 'c', 'd', 'e', 'f'],
+                elements: ['K', 'Mn', 'O', 'H', 'Cl'],
+                eqs: {
+                    'K': 'a = c',
+                    'Mn': 'a = d',
+                    'O': '4*a = e',
+                    'H': 'b = 2*e',
+                    'Cl': 'b = c + 2*d + 2*f'
+                },
+                coeffs: { a: 2, b: 16, c: 2, d: 2, e: 8, f: 5 },
+                substitutionSteps: [
+                    {
+                        prompt: "Expresa c, d y e en función de 'a':",
+                        targetVar: "c, d, e",
+                        check: (ans) => ans.c === 'a' && ans.d === 'a' && (ans.e === '4a' || ans.e === '4*a')
+                    },
+                    {
+                        prompt: "Sustituye 'e' en H (b = 2e) para obtener 'b' en función de 'a':",
+                        targetVar: "b",
+                        correctStr: "8a"
+                    }
+                ],
+                molarMasses: { KMnO4: 158.04, HCl: 36.46, KCl: 74.55, MnCl2: 125.84, H2O: 18.015, Cl2: 70.90 },
+                mainProduct: 'Cl2',
+                mainProductCoeff: 5
+            },
+            {
+                id: 'k2cr2o7_hcl',
+                reactants: ['K2Cr2O7', 'HCl'],
+                products: ['KCl', 'CrCl3', 'H2O', 'Cl2'],
+                letters: ['a', 'b', 'c', 'd', 'e', 'f'],
+                elements: ['K', 'Cr', 'O', 'H', 'Cl'],
+                eqs: {
+                    'K': '2*a = c',
+                    'Cr': '2*a = d',
+                    'O': '7*a = e',
+                    'H': 'b = 2*e',
+                    'Cl': 'b = c + 3*d + 2*f'
+                },
+                coeffs: { a: 1, b: 14, c: 2, d: 2, e: 7, f: 3 },
+                substitutionSteps: [
+                    {
+                        prompt: "Expresa c, d y e en función de 'a':",
+                        targetVar: "c, d, e",
+                        check: (ans) => (ans.c === '2a' || ans.c === '2*a') && (ans.d === '2a' || ans.d === '2*a') && (ans.e === '7a' || ans.e === '7*a')
+                    },
+                    {
+                        prompt: "Sustituye 'e' en H (b = 2e) para despejar 'b' en función de 'a':",
+                        targetVar: "b",
+                        correctStr: "14a"
+                    }
+                ],
+                molarMasses: { K2Cr2O7: 294.18, HCl: 36.46, KCl: 74.55, CrCl3: 158.36, H2O: 18.015, Cl2: 70.90 },
+                mainProduct: 'Cl2',
+                mainProductCoeff: 3
+            }
+        ];
+
+        let gameState = {
+            currentRoom: 1,
+            timeRemaining: 900,
+            timerId: null,
+            reaction: null,
+            inventory: [],
+            room3Data: {},
+            room4Data: {}
+        };
+
+        function showToast(msg, icon = '⚠️') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').innerText = msg;
+            document.getElementById('toastIcon').innerText = icon;
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+            }, 3200);
+        }
+
+        function triggerScareEffect() {
+            sound.playScare();
+            const flash = document.getElementById('horrorFlash');
+            flash.classList.remove('bg-red-600/0');
+            flash.classList.add('bg-red-600/40');
+            setTimeout(() => {
+                flash.classList.remove('bg-red-600/40');
+                flash.classList.add('bg-red-600/0');
+            }, 180);
+        }
+
+        function startTimer() {
+            if (gameState.timerId) clearInterval(gameState.timerId);
+            gameState.timerId = setInterval(() => {
+                gameState.timeRemaining--;
+                updateTimerDisplay();
+
+                const gasPercent = Math.min(100, ((900 - gameState.timeRemaining) / 900) * 100);
+                document.getElementById('gasBar').style.width = `${gasPercent}%`;
+
+                if (gameState.timeRemaining <= 0) {
+                    clearInterval(gameState.timerId);
+                    triggerGameOver("El gas neurotóxico llenó la habitación por completo.");
+                }
+            }, 1000);
+        }
+
+        function updateTimerDisplay() {
+            const m = Math.floor(gameState.timeRemaining / 60).toString().padStart(2, '0');
+            const s = (gameState.timeRemaining % 60).toString().padStart(2, '0');
+            document.getElementById('timerDisplay').innerText = `${m}:${s}`;
+        }
+
+        function initNewGame() {
+            const randomIndex = Math.floor(Math.random() * REDOX_DATABASE.length);
+            gameState.reaction = REDOX_DATABASE[randomIndex];
+            gameState.currentRoom = 1;
+            gameState.timeRemaining = 900;
+            gameState.room3Data = {};
+            gameState.room4Data = {};
+
+            startTimer();
+
+            document.getElementById('screenMainMenu').classList.add('hidden');
+            document.getElementById('screenVictory').classList.add('hidden');
+            document.getElementById('screenGameOver').classList.add('hidden');
+            document.getElementById('screenGameRoom').classList.remove('hidden');
+            document.getElementById('gameStatsBar').classList.remove('hidden');
+
+            loadRoom(1);
+            showToast("¡Despertaste en el laboratorio! Encuentra la salida.", "☣️");
+        }
+
+        function loadRoom(roomNum) {
+            gameState.currentRoom = roomNum;
+            document.getElementById('currentStepNum').innerText = roomNum;
+            const titleTag = document.getElementById('roomTitleTag');
+            const subtitle = document.getElementById('roomSubtitle');
+            const name = document.getElementById('roomName');
+            const workspace = document.getElementById('roomWorkspace');
+
+            sound.playBeep(320, 'sine', 0.1);
+
+            switch(roomNum) {
+                case 1:
+                    titleTag.innerText = "Habitación 1";
+                    subtitle.innerText = "ETAPA 1: PLANTEAMIENTO ALGEBRAICO DE ECUACIONES";
+                    name.innerText = "El Pasadizo de las Ecuaciones Redefinidas";
+                    renderRoom1(workspace);
+                    break;
+                case 2:
+                    titleTag.innerText = "Habitación 2";
+                    subtitle.innerText = "ETAPA 2: SUSTITUCIÓN SISTEMÁTICA Y REDUCCIÓN";
+                    name.innerText = "La Cámara del Despeje Sistemático";
+                    renderRoom2(workspace);
+                    break;
+                case 3:
+                    titleTag.innerText = "Habitación 3";
+                    subtitle.innerText = "ETAPA 3: REACTIVO LIMITANTE Y EN EXCESO";
+                    name.innerText = "La Caldera de la Reactividad";
+                    renderRoom3(workspace);
+                    break;
+                case 4:
+                    titleTag.innerText = "Habitación 4";
+                    subtitle.innerText = "ETAPA 4: RENDIMIENTO DE REACCIÓN (% R)";
+                    name.innerText = "La Salida Principal del Asilo";
+                    renderRoom4(workspace);
+                    break;
+            }
+        }
+
+        function renderRoom1(container) {
+            const r = gameState.reaction;
+            
+            const rStr = r.reactants.map((item, idx) => `<span class="text-amber-400 font-bold">${r.letters[idx]}</span> ${item}`).join(' + ');
+            const pStr = r.products.map((item, idx) => `<span class="text-emerald-400 font-bold">${r.letters[r.reactants.length + idx]}</span> ${item}`).join(' + ');
+            const fullEq = `${rStr} &nbsp;➔&nbsp; ${pStr}`;
+
+            let html = `
+                <div class="space-y-3 font-mono">
+                    <div class="bg-slate-900/90 border border-slate-800 p-3 rounded-xl text-center">
+                        <p class="text-[10px] text-slate-400 mb-1">REACCIÓN QUÍMICA ASIGNADA A LA PUERTA:</p>
+                        <div class="text-sm sm:text-base text-white tracking-wide leading-snug">${fullEq}</div>
+                    </div>
+
+                    <div class="bg-red-950/20 border border-red-900/40 p-3 rounded-xl text-xs space-y-1">
+                        <h4 class="text-red-400 font-bold text-xs flex items-center space-x-1">
+                            <span>🔒 Módulo 1: Planteamiento por Elemento</span>
+                        </h4>
+                        <p class="text-[11px] text-slate-300">
+                            Escribe el balance de cada elemento (Reactivos = Productos) usando letras minúsculas (${r.letters.join(', ')}).
+                            <br><em class="text-slate-500">Ejemplo para 4 O en 'a' y 1 O en 'e': 4a = e</em>
+                        </p>
+                    </div>
+
+                    <form id="formRoom1" class="grid grid-cols-1 gap-2.5">
+            `;
+
+            r.elements.forEach(el => {
+                html += `
+                    <div class="bg-slate-900 p-2.5 rounded-lg border border-slate-800 flex items-center justify-between space-x-2">
+                        <label class="text-xs font-bold text-slate-300 w-28">Elemento ${el}:</label>
+                        <input type="text" data-element="${el}" placeholder="ej: a = c" class="bg-slate-950 border border-slate-700 rounded px-3 py-1.5 text-white w-full text-sm font-mono focus:border-red-500 outline-none">
+                    </div>
+                `;
+            });
+
+            html += `
+                    </form>
+                    <button id="btnSubmitRoom1" class="w-full bg-red-700 active:bg-red-600 text-white font-bold py-3 rounded-xl text-xs tracking-wider transition mt-2">
+                        VERIFICAR ECUACIONES Y AVANZAR ➔
+                    </button>
+                </div>
+            `;
+
+            container.innerHTML = html;
+
+            document.getElementById('btnSubmitRoom1').addEventListener('click', (e) => {
+                e.preventDefault();
+                const inputs = container.querySelectorAll('input[data-element]');
+                let correctCount = 0;
+                let errors = [];
+
+                inputs.forEach(input => {
+                    const el = input.getAttribute('data-element');
+                    const userVal = input.value.replace(/\s+/g, '').toLowerCase();
+                    const targetEq = r.eqs[el].replace(/\s+/g, '').toLowerCase();
+
+                    if (userVal === targetEq || checkEquivalence(userVal, targetEq)) {
+                        correctCount++;
+                        input.classList.remove('border-red-500');
+                        input.classList.add('border-emerald-500');
+                    } else {
+                        input.classList.remove('border-emerald-500');
+                        input.classList.add('border-red-500');
+                        errors.push(el);
+                    }
+                });
+
+                if (correctCount === r.elements.length) {
+                    sound.playSuccess();
+                    showToast("¡Balance de masa por elementos correcto!", "✅");
+                    setTimeout(() => loadRoom(2), 1000);
+                } else {
+                    triggerScareEffect();
+                    showToast(`Revisa las ecuaciones para: ${errors.join(', ')}`, "❌");
+                }
+            });
+        }
+
+        function checkEquivalence(userStr, targetStr) {
+            if (!userStr.includes('=')) return false;
+            const cleanUser = userStr.replace(/\*/g, '');
+            const cleanTarget = targetStr.replace(/\*/g, '');
+            if (cleanUser === cleanTarget) return true;
+            const [uL, uR] = cleanUser.split('=');
+            const [tL, tR] = cleanTarget.split('=');
+            return (uL === tR && uR === tL);
+        }
+
+        function renderRoom2(container) {
+            const r = gameState.reaction;
+
+            let html = `
+                <div class="space-y-3 font-mono text-xs">
+                    <div class="bg-red-950/30 border border-red-900/50 p-3 rounded-xl text-xs">
+                        <span class="text-red-400 font-bold block mb-1">⚠️ REGLA DE METODOLOGÍA RIGUROSA:</span>
+                        <p class="text-[11px] text-slate-300">
+                            Prohibido asumir valores desde el inicio (ej. a = 1). Debes despejar y reducir el número de ecuaciones paso a paso por sustitución algebraica.
+                        </p>
+                    </div>
+
+                    <div class="bg-slate-900 p-3 rounded-xl border border-slate-800 space-y-1">
+                        <span class="text-slate-400 font-bold text-[11px]">SISTEMA DE ECUACIONES DEDUCIDO:</span>
+                        <div class="grid grid-cols-2 gap-1 text-amber-300 text-[11px]">
+            `;
+
+            for (let el in r.eqs) {
+                html += `<div>• ${el}: <span class="text-white">${r.eqs[el]}</span></div>`;
+            }
+
+            html += `
+                        </div>
+                    </div>
+
+                    <!-- Step 1 -->
+                    <div class="bg-slate-900 p-3 rounded-xl border border-slate-800 space-y-2">
+                        <h4 class="font-bold text-cyan-400 uppercase text-[11px]">Paso 1: Expresar en función de la variable 'a'</h4>
+                        <p class="text-slate-300 text-[11px]">${r.substitutionSteps[0].prompt}</p>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="text-slate-400 block text-[10px]">c =</label>
+                                <input type="text" id="r2_c" placeholder="ej: a" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-white text-xs">
+                            </div>
+                            <div>
+                                <label class="text-slate-400 block text-[10px]">d =</label>
+                                <input type="text" id="r2_d" placeholder="ej: a" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-white text-xs">
+                            </div>
+                            <div>
+                                <label class="text-slate-400 block text-[10px]">e =</label>
+                                <input type="text" id="r2_e" placeholder="ej: 4a" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-white text-xs">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Step 2 -->
+                    <div class="bg-slate-900 p-3 rounded-xl border border-slate-800 space-y-2">
+                        <h4 class="font-bold text-cyan-400 uppercase text-[11px]">Paso 2: Sustitución Intermedia</h4>
+                        <p class="text-slate-300 text-[11px]">${r.substitutionSteps[1].prompt}</p>
+                        <div>
+                            <label class="text-slate-400 block text-[10px]">${r.substitutionSteps[1].targetVar} =</label>
+                            <input type="text" id="r2_step2" placeholder="ej: 8a" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-white text-xs">
+                        </div>
+                    </div>
+
+                    <!-- Step 3 Final Coeffs -->
+                    <div class="bg-slate-900 p-3 rounded-xl border border-slate-800 space-y-2">
+                        <h4 class="font-bold text-emerald-400 uppercase text-[11px]">Paso 3: Coeficientes Enteros Mínimos</h4>
+                        <div class="grid grid-cols-6 gap-1.5">
+            `;
+
+            r.letters.forEach(letra => {
+                html += `
+                    <div>
+                        <label class="text-slate-400 block text-center text-[10px]">${letra} =</label>
+                        <input type="number" data-coeff="${letra}" min="1" placeholder="1" class="w-full bg-slate-950 border border-slate-700 rounded px-1 py-1.5 text-white text-center text-xs">
+                    </div>
+                `;
+            });
+
+            html += `
+                        </div>
+                    </div>
+
+                    <button id="btnSubmitRoom2" class="w-full bg-red-700 active:bg-red-600 text-white font-bold py-3 rounded-xl text-xs tracking-wider transition">
+                        ACTIVAR EXTRACTOR Y CONTINUAR ➔
+                    </button>
+                </div>
+            `;
+
+            container.innerHTML = html;
+
+            document.getElementById('btnSubmitRoom2').addEventListener('click', () => {
+                const ansStep1 = {
+                    c: document.getElementById('r2_c').value.replace(/\s+/g, '').toLowerCase(),
+                    d: document.getElementById('r2_d').value.replace(/\s+/g, '').toLowerCase(),
+                    e: document.getElementById('r2_e').value.replace(/\s+/g, '').toLowerCase()
+                };
+
+                const step1Valid = r.substitutionSteps[0].check(ansStep1);
+                const userStep2 = document.getElementById('r2_step2').value.replace(/\s+/g, '').toLowerCase();
+                const step2Valid = (userStep2 === r.substitutionSteps[1].correctStr.toLowerCase());
+
+                let coeffValid = true;
+                r.letters.forEach(letra => {
+                    const inputVal = parseInt(container.querySelector(`input[data-coeff="${letra}"]`).value);
+                    if (inputVal !== r.coeffs[letra]) {
+                        coeffValid = false;
+                    }
+                });
+
+                if (step1Valid && step2Valid && coeffValid) {
+                    sound.playSuccess();
+                    showToast("¡Extractor activado! Coeficientes validados.", "✅");
+                    setTimeout(() => loadRoom(3), 1000);
+                } else {
+                    triggerScareEffect();
+                    showToast("Error en el despeje o coeficientes enteros finales.", "❌");
+                }
+            });
+        }
+
+        function renderRoom3(container) {
+            const r = gameState.reaction;
+
+            if (!gameState.room3Data.reactantsMass) {
+                const r1Mass = Math.floor(Math.random() * 60 + 40);
+                const r2Mass = Math.floor(Math.random() * 120 + 80);
+                gameState.room3Data = {
+                    r1: r.reactants[0],
+                    r2: r.reactants[1],
+                    r1Mass: r1Mass,
+                    r2Mass: r2Mass,
+                    r1MW: r.molarMasses[r.reactants[0]],
+                    r2MW: r.molarMasses[r.reactants[1]],
+                    c1: r.coeffs.a,
+                    c2: r.coeffs.b
+                };
+
+                const n1 = r1Mass / gameState.room3Data.r1MW;
+                const n2 = r2Mass / gameState.room3Data.r2MW;
+                const ratio1 = n1 / r.coeffs.a;
+                const ratio2 = n2 / r.coeffs.b;
+
+                if (ratio1 < ratio2) {
+                    gameState.room3Data.limiting = r.reactants[0];
+                    gameState.room3Data.excess = r.reactants[1];
+                    const n2Consumed = n1 * (r.coeffs.b / r.coeffs.a);
+                    gameState.room3Data.excessGramsRemaining = (n2 - n2Consumed) * gameState.room3Data.r2MW;
+                    gameState.room3Data.n1Initial = n1;
+                    gameState.room3Data.n2Initial = n2;
+                } else {
+                    gameState.room3Data.limiting = r.reactants[1];
+                    gameState.room3Data.excess = r.reactants[0];
+                    const n1Consumed = n2 * (r.coeffs.a / r.coeffs.b);
+                    gameState.room3Data.excessGramsRemaining = (n1 - n1Consumed) * gameState.room3Data.r1MW;
+                    gameState.room3Data.n1Initial = n1;
+                    gameState.room3Data.n2Initial = n2;
+                }
+            }
+
+            const d = gameState.room3Data;
+
+            let html = `
+                <div class="space-y-3 font-mono text-xs">
+                    <div class="bg-amber-950/20 border border-amber-900/40 p-3 rounded-xl">
+                        <h4 class="font-bold text-amber-400 text-xs mb-1">🔥 La Caldera de la Reactividad</h4>
+                        <p class="text-[11px] text-slate-300">
+                            Calcula los moles iniciales, determina el <strong>Reactivo Limitante (RL)</strong> y los gramos sobrantes en exceso.
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div class="bg-slate-900 p-3 rounded-xl border border-slate-800 space-y-1">
+                            <span class="text-[11px] text-amber-400 font-bold">${d.r1}</span>
+                            <div class="text-white text-xs">Masa: <strong>${d.r1Mass} g</strong> | MM: ${d.r1MW}</div>
+                            <div class="pt-1">
+                                <label class="text-[10px] text-slate-400 block">Moles iniciales (${d.r1}):</label>
+                                <input type="number" step="0.001" id="r3_n1" placeholder="0.00" class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-white text-xs">
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-900 p-3 rounded-xl border border-slate-800 space-y-1">
+                            <span class="text-[11px] text-amber-400 font-bold">${d.r2}</span>
+                            <div class="text-white text-xs">Masa: <strong>${d.r2Mass} g</strong> | MM: ${d.r2MW}</div>
+                            <div class="pt-1">
+                                <label class="text-[10px] text-slate-400 block">Moles iniciales (${d.r2}):</label>
+                                <input type="number" step="0.001" id="r3_n2" placeholder="0.00" class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-white text-xs">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-900 p-3 rounded-xl border border-slate-800 space-y-2">
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-300 block mb-1">Reactivo Limitante (RL):</label>
+                            <select id="r3_selectRL" class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-2 text-white text-xs">
+                                <option value="">-- Seleccionar --</option>
+                                <option value="${d.r1}">${d.r1}</option>
+                                <option value="${d.r2}">${d.r2}</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-300 block mb-1">Gramos sobrantes en Exceso (g):</label>
+                            <input type="number" step="0.01" id="r3_excessGrams" placeholder="ej: 12.5" class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-2 text-white text-xs">
+                        </div>
+                    </div>
+
+                    <button id="btnSubmitRoom3" class="w-full bg-amber-700 active:bg-amber-600 text-white font-bold py-3 rounded-xl text-xs tracking-wider transition">
+                        CALIBRAR VÁLVULA DE PRESIÓN ➔
+                    </button>
+                </div>
+            `;
+
+            container.innerHTML = html;
+
+            document.getElementById('btnSubmitRoom3').addEventListener('click', () => {
+                const userN1 = parseFloat(document.getElementById('r3_n1').value);
+                const userN2 = parseFloat(document.getElementById('r3_n2').value);
+                const userRL = document.getElementById('r3_selectRL').value;
+                const userExcessGrams = parseFloat(document.getElementById('r3_excessGrams').value);
+
+                const n1Valid = Math.abs(userN1 - d.n1Initial) < 0.05;
+                const n2Valid = Math.abs(userN2 - d.n2Initial) < 0.05;
+                const rlValid = (userRL === d.limiting);
+                const excessValid = Math.abs(userExcessGrams - d.excessGramsRemaining) < 2.0;
+
+                if (n1Valid && n2Valid && rlValid && excessValid) {
+                    sound.playSuccess();
+                    showToast("¡Válvula de caldera estabilizada!", "✅");
+                    setTimeout(() => loadRoom(4), 1000);
+                } else {
+                    triggerScareEffect();
+                    showToast("Revisa los moles o la cantidad de reactivo en exceso.", "❌");
+                }
+            });
+        }
+
+        function renderRoom4(container) {
+            const r = gameState.reaction;
+            const d3 = gameState.room3Data;
+
+            if (!gameState.room4Data.actualYieldGrams) {
+                const nLimiting = (d3.limiting === d3.r1) ? d3.n1Initial : d3.n2Initial;
+                const coeffLimiting = (d3.limiting === d3.r1) ? r.coeffs.a : r.coeffs.b;
+                const coeffProduct = r.mainProductCoeff;
+                const productMW = r.molarMasses[r.mainProduct];
+
+                const theoreticalMolesProduct = nLimiting * (coeffProduct / coeffLimiting);
+                const theoreticalGramsProduct = theoreticalMolesProduct * productMW;
+
+                const yieldPercentRandom = Math.floor(Math.random() * 15 + 78);
+                const actualYieldGrams = theoreticalGramsProduct * (yieldPercentRandom / 100);
+
+                gameState.room4Data = {
+                    mainProduct: r.mainProduct,
+                    productMW: productMW,
+                    theoreticalGrams: theoreticalGramsProduct,
+                    actualYieldGrams: actualYieldGrams,
+                    yieldPercent: yieldPercentRandom
+                };
+            }
+
+            const d4 = gameState.room4Data;
+
+            let html = `
+                <div class="space-y-3 font-mono text-xs">
+                    <div class="bg-emerald-950/20 border border-emerald-900/40 p-3 rounded-xl">
+                        <h4 class="font-bold text-emerald-400 text-xs mb-1">🚪 Salida Principal: Rendimiento (% R)</h4>
+                        <p class="text-[11px] text-slate-300">
+                            Ingresa el <strong>Rendimiento Teórico</strong> de ${d4.mainProduct} y el <strong>Porcentaje de Rendimiento (% R)</strong> de la reacción.
+                        </p>
+                    </div>
+
+                    <div class="bg-slate-900 p-3 rounded-xl border border-slate-800 space-y-1 text-[11px]">
+                        <div class="text-amber-400 font-bold">DATOS RELECTADOS:</div>
+                        <ul class="space-y-0.5 text-slate-300">
+                            <li>• Producto: <strong>${d4.mainProduct}</strong> (Masa Molar: ${d4.productMW} g/mol)</li>
+                            <li>• Reactivo Limitante: <strong>${d3.limiting}</strong></li>
+                            <li>• Masa REAL recolectada: <strong class="text-emerald-400">${d4.actualYieldGrams.toFixed(2)} g</strong></li>
+                        </ul>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="bg-slate-900 p-3 rounded-xl border border-slate-800 space-y-1">
+                            <label class="text-[11px] font-bold text-slate-300 block">Rendimiento Teórico (g):</label>
+                            <input type="number" step="0.01" id="r4_theoGrams" placeholder="ej: 35.5" class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-white text-xs">
+                        </div>
+
+                        <div class="bg-slate-900 p-3 rounded-xl border border-slate-800 space-y-1">
+                            <label class="text-[11px] font-bold text-slate-300 block">Porcentaje de Rendimiento (% R):</label>
+                            <input type="number" step="0.1" id="r4_yieldPercent" placeholder="ej: 82.5" class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-white text-xs">
+                        </div>
+                    </div>
+
+                    <button id="btnSubmitRoom4" class="w-full bg-emerald-700 active:bg-emerald-600 text-white font-bold py-3.5 rounded-xl text-xs tracking-wider transition">
+                        ABRIR PUERTA PRINCIPAL Y ESCAPAR 🔓
+                    </button>
+                </div>
+            `;
+
+            container.innerHTML = html;
+
+            document.getElementById('btnSubmitRoom4').addEventListener('click', () => {
+                const userTheo = parseFloat(document.getElementById('r4_theoGrams').value);
+                const userPercent = parseFloat(document.getElementById('r4_yieldPercent').value);
+
+                const theoValid = Math.abs(userTheo - d4.theoreticalGrams) < 2.0;
+                const percentValid = Math.abs(userPercent - d4.yieldPercent) < 2.5;
+
+                if (theoValid && percentValid) {
+                    sound.playSuccess();
+                    clearInterval(gameState.timerId);
+                    showVictoryScreen();
+                } else {
+                    triggerScareEffect();
+                    showToast("Cálculo de rendimiento teórico o % R incorrecto.", "❌");
+                }
+            });
+        }
+
+        function showVictoryScreen() {
+            document.getElementById('screenGameRoom').classList.add('hidden');
+            document.getElementById('screenVictory').classList.remove('hidden');
+
+            const m = Math.floor((900 - gameState.timeRemaining) / 60);
+            const s = (900 - gameState.timeRemaining) % 60;
+
+            const statsBox = document.getElementById('victoryStats');
+            statsBox.innerHTML = `
+                <p><strong>Tiempo total:</strong> ${m} min ${s} s</p>
+                <p><strong>Reacción Redox:</strong> ${gameState.reaction.reactants.join(' + ')} ➔ ${gameState.reaction.products.join(' + ')}</p>
+                <p><strong>Reactivo Limitante:</strong> ${gameState.room3Data.limiting}</p>
+                <p><strong>Rendimiento %:</strong> ${gameState.room4Data.yieldPercent}%</p>
+                <hr class="border-slate-800 my-1">
+                <p class="text-emerald-400 font-bold">Autores: Aide Mata Munguia & Jorge Flores Mejia (CUCEI)</p>
+            `;
+        }
+
+        function triggerGameOver(reason) {
+            triggerScareEffect();
+            document.getElementById('screenGameRoom').classList.add('hidden');
+            document.getElementById('screenGameOver').classList.remove('hidden');
+            document.getElementById('gameOverReason').innerText = reason;
+        }
+
+        document.getElementById('btnStartGame').addEventListener('click', () => {
+            sound.initAndUnlock();
+            initNewGame();
+        });
+
+        document.getElementById('btnRestartGame').addEventListener('click', () => {
+            initNewGame();
+        });
+
+        document.getElementById('btnRetryGame').addEventListener('click', () => {
+            initNewGame();
+        });
+
+        document.getElementById('btnAudioToggle').addEventListener('click', (e) => {
+            sound.muted = !sound.muted;
+            e.target.innerText = sound.muted ? "🔇" : "🔊";
+        });
+
+        const calcModal = document.getElementById('calcModal');
+        document.getElementById('btnToggleCalc').addEventListener('click', () => {
+            calcModal.classList.remove('hidden');
+        });
+        document.getElementById('btnCloseCalc').addEventListener('click', () => {
+            calcModal.classList.add('hidden');
+        });
+
+        document.getElementById('btnEvalCalc').addEventListener('click', () => {
+            const expr = document.getElementById('calcExpr').value;
+            try {
+                const cleanExpr = expr.replace(/[^0-9+\-*/.()]/g, '');
+                const result = Function(`'use strict'; return (${cleanExpr})`)();
+                document.getElementById('calcResult').innerText = `Resultado: ${result}`;
+            } catch(e) {
+                document.getElementById('calcResult').innerText = `Error sintáctico`;
+            }
+        });
+
+        document.getElementById('btnHint').addEventListener('click', () => {
+            gameState.timeRemaining = Math.max(10, gameState.timeRemaining - 30);
+            updateTimerDisplay();
+            sound.playBeep(220, 'sawtooth', 0.2);
+
+            const r = gameState.reaction;
+            let hintMsg = "";
+            switch(gameState.currentRoom) {
+                case 1:
+                    hintMsg = `Pista: Para ${r.elements[0]}, cuenta los átomos a la izquierda y a la derecha multiplicando por las letras.`;
+                    break;
+                case 2:
+                    hintMsg = `Pista: Expresa c, d y e en términos de 'a'. Sustituye luego en las ecuaciones con más elementos.`;
+                    break;
+                case 3:
+                    hintMsg = `Pista: Moles = Masa / Masa Molar. Divide entre coeficientes para encontrar el Reactivo Limitante.`;
+                    break;
+                case 4:
+                    hintMsg = `Pista: % R = (Masa Real / Masa Teórica) * 100.`;
+                    break;
+            }
+            showToast(hintMsg, "💡");
+        });
+
+        window.onload = function() {
+            resizeCanvas();
+            drawBackground();
+        };
+    </script>
+</body>
+</html>

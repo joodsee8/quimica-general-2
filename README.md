@@ -1,21 +1,39 @@
-# General 2
+# Química General II — CUCEI
 
-Simuladores y juegos interactivos de Química General II (CUCEI), en archivos HTML autocontenidos. Ábrelos directo en el navegador, sin instalar nada.
+Simuladores y juegos interactivos de Química General II (CUCEI), en archivos HTML autocontenidos.
 
-## Contenido
+## Cómo usarlo
 
-- **Simulador Atómico Interactivo** — `simulador_at_mico_interactivo.html`
-- **Laboratorio de Iones y Formulación Química** — `aprende_iones_y_f_rmulas_cucei (1).html`
-- **Simulador Redox: método del estado de oxidación** — `Simulador Redox Interactivo (1).html`
-- **The Redox Asylum: método algebraico** — `the_redox_asylum metodo algebraico.html`
-- **Escape Room Redox: El Laboratorio Maldito** — `redox asylum metodo estado de oxidacion.html`
-- **S.A.M.A.E.L. — Escape Room Redox (ion-electrón)** — `s_a_m_a_e_l_escape_room_redox ion electron.html`
-- **Laboratorio Maldito: Escape Químico** — `qu_mica_del_terror_ios_ipad_mac.html`
-- **Redox Cannon — Cañón de Electrones** — `Juego Redox - Cañón de Electrones.html`
-- **Ahorcado Químico: formulación y estados de oxidación** — `ahorcado_quimico_redox.html`
-- **Simulador Didáctico de Propiedades Coligativas** — `simulador_did_ctico_de_propiedades_coligativas.html`
-- **Simulador de Disoluciones** — `Simulador de Disoluciones · versión.html`
+Abre **`index.html`** en el navegador: es la página única con el menú de todos los módulos. Cada actividad se abre ahí mismo, y tu avance se guarda en el navegador.
 
-## Uso
+También puedes abrir cualquier actividad directamente desde su carpeta.
 
-Abre cualquier `.html` en el navegador (doble clic o `File > Open`). No requiere servidor ni dependencias.
+## Estructura
+
+```
+index.html                  ← página única (hub)
+01-atomos-e-iones/
+  simulador-atomico.html
+  laboratorio-iones-formulas.html
+02-formulacion-oxidacion/
+  ahorcado-quimico.html
+03-redox/
+  simulador-redox-estado-oxidacion.html
+  canon-electrones.html
+  escape-asylum-algebraico.html
+  escape-asylum-estado-oxidacion.html
+  escape-samael-ion-electron.html
+04-disoluciones/
+  simulador-disoluciones.html
+  propiedades-coligativas.html
+  escape-laboratorio-maldito.html
+```
+
+## Ruta de aprendizaje
+
+1. **Átomos e iones** — Simulador atómico, laboratorio de iones y fórmulas.
+2. **Formulación y oxidación** — Ahorcado químico.
+3. **Redox** — Simulador por estado de oxidación (21 reacciones), Cañón de Electrones y 3 escape rooms (método algebraico, estado de oxidación e ion-electrón).
+4. **Disoluciones y coligativas** — Simulador de disoluciones, propiedades coligativas y escape room de concentraciones.
+
+No requiere servidor ni instalación. Algunos archivos usan Tailwind, Font Awesome o Google Fonts desde internet; dos de ellos (simulador de disoluciones y escape por estado de oxidación) funcionan sin conexión.

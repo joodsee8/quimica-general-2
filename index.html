@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Química General II — CUCEI</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .nav-item.active { background: #0f766e; color: #fff; }
+  .nav-item.active .badge { background: rgba(255,255,255,.2); color: #fff; }
+  #viewer-frame { width: 100%; height: calc(100vh - 210px); min-height: 560px; border: 0; background: #fff; }
+  @media (max-width: 768px) { #viewer-frame { height: calc(100vh - 260px); } }
+</style>
+</head>
+<body class="bg-slate-100 text-slate-800">
+
+<header class="bg-teal-800 text-white sticky top-0 z-20 shadow">
+  <div class="max-w-7xl mx-auto px-4 py-3 flex items-center gap-3">
+    <button id="menu-btn" class="md:hidden text-2xl leading-none px-2" aria-label="Menú">☰</button>
+    <div class="text-2xl">🧪</div>
+    <div class="flex-1 min-w-0">
+      <h1 class="font-bold text-lg leading-tight truncate">Química General II</h1>
+      <p class="text-teal-200 text-xs leading-tight">Simuladores y juegos interactivos · CUCEI</p>
+    </div>
+    <div class="hidden sm:block text-right">
+      <div id="progress-text" class="text-xs text-teal-100">0 de 11 completadas</div>
+      <div class="w-36 h-2 bg-teal-900 rounded-full mt-1 overflow-hidden">
+        <div id="progress-bar" class="h-full bg-emerald-400 rounded-full" style="width:0%"></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="max-w-7xl mx-auto flex items-start">
+
+  <!-- Menú lateral -->
+  <nav id="sidebar" class="hidden md:block w-72 shrink-0 sticky top-[57px] h-[calc(100vh-57px)] overflow-y-auto bg-white border-r p-3">
+    <button onclick="showHome()" class="w-full text-left px-3 py-2 rounded-lg font-semibold hover:bg-slate-100">🏠 Inicio</button>
+    <div id="nav-modules" class="mt-2"></div>
+    <p class="text-xs text-slate-400 mt-4 px-3">Tu avance se guarda en este navegador.</p>
+  </nav>
+
+  <!-- Contenido -->
+  <main class="flex-1 min-w-0 p-4">
+
+    <!-- Vista inicio -->
+    <section id="home-view">
+      <h2 class="text-xl font-bold mb-1">Ruta de aprendizaje</h2>
+      <p class="text-slate-500 text-sm mb-4">Sigue los módulos en orden o entra directo al tema que quieras practicar. Cada actividad se abre aquí mismo, en esta página.</p>
+      <div id="home-modules" class="space-y-4"></div>
+    </section>
+
+    <!-- Vista actividad -->
+    <section id="viewer-view" class="hidden">
+      <div class="flex flex-wrap items-center gap-2 mb-3">
+        <button onclick="showHome()" class="px-3 py-2 rounded-lg bg-white border font-semibold text-sm hover:bg-slate-50">← Menú</button>
+        <h2 id="viewer-title" class="font-bold text-lg flex-1 min-w-0 truncate"></h2>
+        <button id="done-btn" onclick="toggleDone()" class="px-3 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold">✓ Marcar completada</button>
+        <a id="open-new-tab" href="#" target="_blank" rel="noopener" class="px-3 py-2 rounded-lg bg-white border text-sm font-semibold hover:bg-slate-50">Abrir en pestaña nueva ↗</a>
+      </div>
+      <div class="bg-white rounded-xl shadow overflow-hidden">
+        <iframe id="viewer-frame" title="Actividad" allowfullscreen></iframe>
+      </div>
+      <p id="viewer-desc" class="text-sm text-slate-500 mt-2"></p>
+    </section>
+
+  </main>
+</div>
+
+<script>
+const MODULES = [
+  { id: 'm1', num: '01', title: 'Átomos e iones', desc: 'La base: qué hay dentro del átomo y cómo se forman los iones.' },
+  { id: 'm2', num: '02', title: 'Formulación y oxidación', desc: 'Escribir fórmulas y asignar estados de oxidación.' },
+  { id: 'm3', num: '03', title: 'Redox', desc: 'Balanceo redox por tres métodos y práctica con juegos.' },
+  { id: 'm4', num: '04', title: 'Disoluciones y coligativas', desc: 'Concentración de disoluciones y propiedades coligativas.' },
+];
+
+const ACTIVITIES = [
+  { id: 'atomico', module: 'm1', type: 'Simulador', title: 'Simulador Atómico Interactivo', desc: 'Arma el átomo con protones, neutrones y electrones e identifica el elemento.', path: '01-atomos-e-iones/simulador-atomico.html' },
+  { id: 'iones', module: 'm1', type: 'Simulador', title: 'Laboratorio de Iones y Fórmulas', desc: 'Tablas de cationes y aniones, cargas y electroneutralidad para construir fórmulas.', path: '01-atomos-e-iones/laboratorio-iones-formulas.html' },
+  { id: 'ahorcado', module: 'm2', type: 'Juego', title: 'Ahorcado Químico', desc: 'Adivina la fórmula del compuesto y después asigna los estados de oxidación.', path: '02-formulacion-oxidacion/ahorcado-quimico.html' },
+  { id: 'redox-eo', module: 'm3', type: 'Simulador', title: 'Simulador Redox · Estado de oxidación', desc: 'Balancea reacciones redox por el método del estado de oxidación. Banco de 21 reacciones.', path: '03-redox/simulador-redox-estado-oxidacion.html' },
+  { id: 'canon', module: 'm3', type: 'Juego', title: 'Cañón de Electrones', desc: 'Arcade: dispara electrones y reduce los iones correctos.', path: '03-redox/canon-electrones.html' },
+  { id: 'asylum-alg', module: 'm3', type: 'Escape room', title: 'The Redox Asylum · Método algebraico', desc: 'Escapa del laboratorio balanceando por el método algebraico. 4 cuartos.', path: '03-redox/escape-asylum-algebraico.html' },
+  { id: 'asylum-eo', module: 'm3', type: 'Escape room', title: 'Escape Room Redox · Estado de oxidación', desc: 'Escapa del laboratorio balanceando por estados de oxidación.', path: '03-redox/escape-asylum-estado-oxidacion.html' },
+  { id: 'samael', module: 'm3', type: 'Escape room', title: 'S.A.M.A.E.L. · Ion-electrón', desc: 'Escape room redox por el método del ion-electrón, contra reloj.', path: '03-redox/escape-samael-ion-electron.html' },
+  { id: 'disoluciones', module: 'm4', type: 'Simulador', title: 'Simulador de Disoluciones', desc: 'Molaridad, molalidad, presión osmótica y más, con ejercicios y panel del profesor.', path: '04-disoluciones/simulador-disoluciones.html' },
+  { id: 'coligativas', module: 'm4', type: 'Simulador', title: 'Propiedades Coligativas', desc: 'Aumento ebulloscópico y descenso crioscópico con fórmulas y ejercicios.', path: '04-disoluciones/propiedades-coligativas.html' },
+  { id: 'terror', module: 'm4', type: 'Escape room', title: 'Laboratorio Maldito · Concentraciones', desc: 'Escape room de unidades de concentración: % masa, molaridad, ppm, fracción molar...', path: '04-disoluciones/escape-laboratorio-maldito.html' },
+];
+
+const STORE_KEY = 'qg2-progreso-v1';
+let store = { visited: [], done: [] };
+try { store = Object.assign(store, JSON.parse(localStorage.getItem(STORE_KEY) || '{}')); } catch (e) {}
+function saveStore() { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) {} }
+
+let currentId = null;
+const badgeColor = t => t === 'Simulador' ? 'bg-sky-100 text-sky-800' : t === 'Juego' ? 'bg-amber-100 text-amber-800' : 'bg-purple-100 text-purple-800';
+const mark = id => store.done.includes(id) ? '✓ ' : (store.visited.includes(id) ? '· ' : '');
+
+function renderNav() {
+  document.getElementById('nav-modules').innerHTML = MODULES.map(m => `
+    <div class="mt-3">
+      <p class="px-3 text-xs font-bold text-slate-400 uppercase">${m.num} · ${m.title}</p>
+      ${ACTIVITIES.filter(a => a.module === m.id).map(a => `
+        <button data-act="${a.id}" onclick="openActivity('${a.id}')" class="nav-item w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-slate-100 flex items-center gap-2">
+          <span class="flex-1">${mark(a.id)}${a.title}</span>
+          <span class="badge text-[10px] px-1.5 py-0.5 rounded-full ${badgeColor(a.type)}">${a.type}</span>
+        </button>`).join('')}
+    </div>`).join('');
+}
+
+function renderHome() {
+  document.getElementById('home-modules').innerHTML = MODULES.map(m => `
+    <div class="bg-white rounded-xl shadow p-4">
+      <h3 class="font-bold">${m.num} · ${m.title}</h3>
+      <p class="text-sm text-slate-500 mb-3">${m.desc}</p>
+      <div class="grid sm:grid-cols-2 gap-2">
+        ${ACTIVITIES.filter(a => a.module === m.id).map(a => `
+          <button onclick="openActivity('${a.id}')" class="text-left border rounded-lg p-3 hover:border-teal-600 hover:shadow-sm">
+            <span class="text-[10px] px-1.5 py-0.5 rounded-full ${badgeColor(a.type)}">${a.type}</span>
+            <span class="block font-semibold text-sm mt-1">${mark(a.id)}${a.title}</span>
+            <span class="block text-xs text-slate-500 mt-0.5">${a.desc}</span>
+          </button>`).join('')}
+      </div>
+    </div>`).join('');
+  const n = store.done.length, total = ACTIVITIES.length;
+  document.getElementById('progress-text').textContent = `${n} de ${total} completadas`;
+  document.getElementById('progress-bar').style.width = (n / total * 100) + '%';
+}
+
+function openActivity(id) {
+  const a = ACTIVITIES.find(x => x.id === id);
+  if (!a) return;
+  currentId = id;
+  if (!store.visited.includes(id)) { store.visited.push(id); saveStore(); }
+  document.getElementById('viewer-title').textContent = a.title;
+  document.getElementById('viewer-desc').textContent = a.desc;
+  document.getElementById('open-new-tab').href = a.path;
+  document.getElementById('viewer-frame').src = a.path;
+  document.getElementById('home-view').classList.add('hidden');
+  document.getElementById('viewer-view').classList.remove('hidden');
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.toggle('active', el.dataset.act === id));
+  updateDoneBtn();
+  renderNav();
+  document.getElementById('sidebar').classList.add('hidden');
+  document.getElementById('sidebar').classList.remove('block');
+  window.scrollTo({ top: 0 });
+}
+
+function showHome() {
+  currentId = null;
+  document.getElementById('viewer-frame').src = 'about:blank';
+  document.getElementById('viewer-view').classList.add('hidden');
+  document.getElementById('home-view').classList.remove('hidden');
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  renderHome(); renderNav();
+}
+
+function updateDoneBtn() {
+  const btn = document.getElementById('done-btn');
+  const done = store.done.includes(currentId);
+  btn.textContent = done ? '✓ Completada — quitar marca' : '✓ Marcar completada';
+  btn.className = 'px-3 py-2 rounded-lg text-sm font-semibold ' + (done ? 'bg-slate-200 text-slate-700' : 'bg-emerald-600 text-white');
+}
+
+function toggleDone() {
+  if (!currentId) return;
+  const i = store.done.indexOf(currentId);
+  if (i >= 0) store.done.splice(i, 1); else store.done.push(currentId);
+  saveStore(); updateDoneBtn(); renderNav(); renderHome();
+}
+
+document.getElementById('menu-btn').addEventListener('click', () => {
+  const sb = document.getElementById('sidebar');
+  sb.classList.toggle('hidden');
+  sb.classList.toggle('block');
+  sb.classList.toggle('fixed');
+  sb.classList.toggle('inset-y-0');
+  sb.classList.toggle('left-0');
+  sb.classList.toggle('z-30');
+  sb.classList.toggle('w-72');
+  sb.classList.toggle('shadow-xl');
+});
+
+renderNav();
+renderHome();
+</script>
+</body>
+</html>
