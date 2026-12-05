@@ -48,9 +48,9 @@
             user-select: none;
             -webkit-tap-highlight-color: transparent;
             overscroll-behavior-y: none;
-            height: 100%;
+            min-height: 100%;
             width: 100%;
-            overflow: hidden;
+            overflow-x: hidden;
         }
 
         /* Essential for iOS inputs: 16px minimum stops Safari from forcing screen zoom on focus */
@@ -97,10 +97,10 @@
         @media (pointer:coarse){ button.p-1 { min-width: 44px; min-height: 44px; } }
 </style>
 </head>
-<body class="h-full w-full bg-black text-slate-100 flex flex-col justify-between overflow-hidden">
+<body class="min-h-screen w-full bg-black text-slate-100 flex flex-col justify-between">
 
     <!-- Main Full Screen Container -->
-    <div id="game-wrapper" class="relative w-full h-full flex flex-col overflow-hidden ios-safe-left ios-safe-right">
+    <div id="game-wrapper" class="relative w-full min-h-screen flex flex-col ios-safe-left ios-safe-right">
         
         <!-- Canvas Layer for Ambient Graphics -->
         <canvas id="bgCanvas" class="absolute inset-0 z-0 w-full h-full pointer-events-none"></canvas>

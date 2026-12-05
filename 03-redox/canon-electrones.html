@@ -17,8 +17,9 @@
             color: #e2e8f0;
             user-select: none;
             -webkit-user-select: none;
-            overflow: hidden;
-            touch-action: none;
+            overflow-x: hidden;
+            min-height: 100vh;
+            min-height: 100dvh;
             padding-top: env(safe-area-inset-top);
             padding-bottom: env(safe-area-inset-bottom);
             padding-left: env(safe-area-inset-left);
@@ -47,7 +48,7 @@
         }
     </style>
 </head>
-<body class="h-screen w-screen flex flex-col items-center justify-between p-2 sm:p-4 relative">
+<body class="min-h-screen w-full flex flex-col items-center justify-between p-2 sm:p-4 relative">
 
     <!-- Top HUD Banner -->
     <header class="w-full max-w-5xl z-10 flex flex-col gap-1.5 sm:gap-2">
@@ -91,7 +92,7 @@
     </header>
 
     <!-- Main Game Canvas Container -->
-    <main class="relative w-full max-w-5xl flex-1 my-1.5 sm:my-2 flex items-center justify-center overflow-hidden rounded-xl sm:rounded-2xl border border-cyan-500/20 shadow-2xl bg-slate-950/60">
+    <main class="relative w-full max-w-5xl flex-1 min-h-0 min-h-[320px] my-1.5 sm:my-2 flex items-center justify-center overflow-hidden rounded-xl sm:rounded-2xl border border-cyan-500/20 shadow-2xl bg-slate-950/60">
         <canvas id="gameCanvas" class="w-full h-full block select-none"></canvas>
 
         <!-- Overlay Modal for Game Over / Pause / Tutorial -->

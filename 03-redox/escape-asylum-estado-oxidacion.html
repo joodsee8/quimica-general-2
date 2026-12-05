@@ -11,25 +11,26 @@
             padding: 0;
             user-select: none;
             -webkit-user-select: none;
-            touch-action: none;
         }
         body, html {
             width: 100%;
-            height: 100%;
-            overflow: hidden;
+            min-height: 100%;
+            overflow-x: hidden;
             background-color: #050505;
             font-family: 'Courier New', Courier, monospace;
             color: #00ff66;
         }
         #gameContainer {
             position: relative;
-            width: 100vw;
-            height: 100vh;
+            width: 100%;
+            min-height: 100vh;
+            min-height: 100dvh;
             display: flex;
             justify-content: center;
             align-items: center;
         }
         canvas {
+            touch-action: none;
             background-color: #0a0a0a;
             box-shadow: 0 0 20px rgba(0, 255, 102, 0.2);
         }
