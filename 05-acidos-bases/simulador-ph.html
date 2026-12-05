@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de pH · Ácidos y bases — Química General II</title>
+<!-- Tailwind local (sin conexión a CDN). Si no carga, el <style> de abajo mantiene la página usable. -->
+<script src="../assets/vendor/tailwind-cdn.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; margin: 0; background: #f1f5f9; color: #1e293b; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 12px 14px 40px; }
+  header.hero { background: #0e7490; color: #fff; border-radius: 14px; padding: 18px 20px; margin-bottom: 14px; }
+  header.hero h1 { margin: 0 0 4px; font-size: 1.45rem; line-height: 1.2; }
+  header.hero p { margin: 0; color: #cffafe; font-size: .95rem; }
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .card h2 { margin: 0 0 10px; font-size: 1.15rem; }
+  .card h3 { margin: 14px 0 6px; font-size: 1rem; }
+  .muted { color: #64748b; font-size: .92rem; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 18px; border-radius: 12px; border: 2px solid #cbd5e1; background: #fff; color: #1e293b; font-size: 1rem; font-weight: 600; cursor: pointer; }
+  .btn:active { transform: scale(.98); }
+  .btn-primary { background: #0e7490; border-color: #0e7490; color: #fff; }
+  .btn-good { background: #15803d; border-color: #15803d; color: #fff; }
+  .btn-ghost { background: #f8fafc; }
+  .btn.active, .choice.active { background: #0e7490; border-color: #0e7490; color: #fff; }
+  .choice { display: block; width: 100%; text-align: left; min-height: 56px; padding: 10px 14px; border-radius: 12px; border: 2px solid #cbd5e1; background: #fff; font-size: 1rem; cursor: pointer; }
+  .choice small { display: block; font-weight: 400; color: #64748b; }
+  .choice.active small { color: #cffafe; }
+  input[type="number"], input[type="text"] { width: 100%; min-height: 48px; padding: 10px 12px; font-size: 1.05rem; border: 2px solid #cbd5e1; border-radius: 12px; }
+  input[type="range"] { width: 100%; height: 44px; accent-color: #0e7490; }
+  .big-ph { font-size: 3rem; font-weight: 800; line-height: 1; color: #0e7490; }
+  .result-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px; }
+  @media (max-width: 640px) { .result-grid { grid-template-columns: 1fr 1fr; } }
+  .result-box { background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 12px; padding: 10px; text-align: center; }
+  .result-box .lbl { font-size: .8rem; color: #475569; }
+  .result-box .val { font-size: 1.25rem; font-weight: 700; }
+  .steps { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 16px; }
+  .steps li { margin-bottom: 8px; line-height: 1.5; }
+  .formula { background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 10px 12px; font-size: 1.05rem; margin: 8px 0; }
+  .indicator { position: relative; height: 26px; border-radius: 13px; background: linear-gradient(90deg,#ef4444 0%,#f97316 18%,#eab308 35%,#22c55e 50%,#06b6d4 68%,#3b82f6 85%,#7c3aed 100%); margin: 26px 0 6px; }
+  .marker { position: absolute; top: -8px; width: 4px; height: 42px; background: #0f172a; border-radius: 2px; transform: translateX(-50%); }
+  .marker::after { content: "▼"; position: absolute; top: -16px; left: 50%; transform: translateX(-50%); font-size: 12px; color: #0f172a; }
+  .scale-labels { display: flex; justify-content: space-between; font-size: .8rem; color: #64748b; }
+  .pill { display: inline-block; padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: .95rem; }
+  .pill-acid { background: #fee2e2; color: #b91c1c; }
+  .pill-neutral { background: #dcfce7; color: #15803d; }
+  .pill-base { background: #dbeafe; color: #1d4ed8; }
+  .note { border-left: 4px solid #f59e0b; background: #fffbeb; padding: 10px 12px; border-radius: 0 10px 10px 0; margin-top: 10px; font-size: .95rem; }
+  .note.ok { border-color: #22c55e; background: #f0fdf4; }
+  .feedback { border-radius: 12px; padding: 12px; margin-top: 12px; font-size: 1rem; }
+  .feedback.good { background: #dcfce7; border: 1px solid #86efac; color: #14532d; }
+  .feedback.bad { background: #fee2e2; border: 1px solid #fca5a5; color: #7f1d1d; }
+  .score { display: flex; gap: 10px; flex-wrap: wrap; }
+  .score span { background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 999px; padding: 6px 14px; font-weight: 700; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .tabs .btn { flex: 1; }
+  table.ref { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  table.ref td { padding: 6px 8px; border-bottom: 1px solid #e2e8f0; }
+  table.ref td:last-child { text-align: right; font-weight: 700; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <h1>🧪 Simulador de pH · Ácidos y bases</h1>
+    <p>Química General II · CUCEI — A 25 °C · Kw = 1.0 × 10<sup>−14</sup> · pH + pOH = 14</p>
+  </header>
+
+  <div class="tabs">
+    <button class="btn btn-primary" id="tab-sim-btn" onclick="showTab('sim')">🔬 Simulador</button>
+    <button class="btn btn-ghost" id="tab-ex-btn" onclick="showTab('ex')">✏️ Ejercicios</button>
+  </div>
+
+  <!-- ============ SIMULADOR ============ -->
+  <section id="tab-sim">
+
+    <div class="card">
+      <h2>1 · Elige la sustancia</h2>
+      <div class="grid2" style="grid-template-columns: repeat(3, 1fr);">
+        <button class="choice active" id="ch-hcl" onclick="setSubstance('hcl')">HCl <small>Ácido fuerte</small></button>
+        <button class="choice" id="ch-naoh" onclick="setSubstance('naoh')">NaOH <small>Base fuerte</small></button>
+        <button class="choice" id="ch-acetic" onclick="setSubstance('acetic')">CH₃COOH <small>Ácido débil · Ka = 1.8 × 10⁻⁵</small></button>
+      </div>
+      <p class="muted" id="substance-note">El HCl se disocia por completo: [H⁺] = C.</p>
+    </div>
+
+    <div class="card">
+      <h2>2 · Concentración</h2>
+      <label for="conc-range" class="muted">Concentración C (de 10⁻⁴ M a 1 M, escala logarítmica)</label>
+      <input type="range" id="conc-range" min="-4" max="0" step="0.05" value="-2" oninput="onSlider(this.value)">
+      <div class="grid2">
+        <div>
+          <label for="conc-num" class="muted">Escribe la concentración (M)</label>
+          <input type="number" id="conc-num" min="0.0001" max="1" step="0.0001" value="0.01" oninput="onNumber(this.value)">
+        </div>
+        <div>
+          <label class="muted">Concentración actual</label>
+          <div class="formula" style="margin:0; min-height:48px; display:flex; align-items:center;"><strong id="conc-show">C = 1.00 × 10⁻² M</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3 · Resultados</h2>
+      <div style="text-align:center;">
+        <div class="muted">pH</div>
+        <div class="big-ph" id="ph-big">2.00</div>
+        <span class="pill pill-acid" id="class-pill">Ácido</span>
+      </div>
+      <div class="result-grid">
+        <div class="result-box"><div class="lbl">[H⁺]</div><div class="val" id="res-h">1.00 × 10⁻² M</div></div>
+        <div class="result-box"><div class="lbl">[OH⁻]</div><div class="val" id="res-oh">1.00 × 10⁻¹² M</div></div>
+        <div class="result-box"><div class="lbl">pH</div><div class="val" id="res-ph">2.00</div></div>
+        <div class="result-box"><div class="lbl">pOH</div><div class="val" id="res-poh">12.00</div></div>
+      </div>
+
+      <h3>Indicador universal</h3>
+      <div class="indicator"><div class="marker" id="ph-marker" style="left:14.3%"></div></div>
+      <div class="scale-labels"><span>0 · muy ácido</span><span>7 · neutro</span><span>14 · muy básico</span></div>
+
+      <div id="weak-note"></div>
+    </div>
+
+    <div class="card">
+      <h2>4 · Procedimiento paso a paso</h2>
+      <div class="formula">pH = −log[H⁺] &nbsp;·&nbsp; pOH = −log[OH⁻] &nbsp;·&nbsp; [H⁺][OH⁻] = Kw = 1.0 × 10⁻¹⁴</div>
+      <ol class="steps" id="steps-list"></ol>
+    </div>
+
+    <div class="card">
+      <h2>Referencia: pH de sustancias comunes</h2>
+      <table class="ref">
+        <tr><td>🍋 Jugo de limón</td><td>≈ 2</td></tr>
+        <tr><td>Vinagre</td><td>≈ 3</td></tr>
+        <tr><td>Café</td><td>≈ 5</td></tr>
+        <tr><td>💧 Agua pura</td><td>7</td></tr>
+        <tr><td>Sangre</td><td>≈ 7.4</td></tr>
+        <tr><td>Leche de magnesia</td><td>≈ 10</td></tr>
+        <tr><td>Lejía (blanqueador)</td><td>≈ 13</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ EJERCICIOS ============ -->
+  <section id="tab-ex" class="hidden">
+    <div class="card">
+      <h2>✏️ Calcula el pH</h2>
+      <div class="score">
+        <span>✅ Aciertos: <b id="sc-good">0</b></span>
+        <span>🎯 Intentos: <b id="sc-tries">0</b></span>
+        <span>🔥 Racha: <b id="sc-streak">0</b></span>
+      </div>
+      <p class="muted" style="margin-top:12px;">Te doy una sustancia y su concentración; tú escribes el pH. Tolerancia: ±0.1.</p>
+      <div class="formula" style="text-align:center; font-size:1.2rem;" id="ex-problem">Pulsa «Nuevo ejercicio» para empezar.</div>
+      <div class="grid2">
+        <div>
+          <label for="ex-answer" class="muted">Tu respuesta: pH =</label>
+          <input type="number" id="ex-answer" step="0.01" placeholder="Ej. 2.35" inputmode="decimal">
+        </div>
+        <div style="display:flex; align-items:flex-end;">
+          <button class="btn btn-good" style="width:100%;" onclick="checkExercise()">Comprobar</button>
+        </div>
+      </div>
+      <div id="ex-feedback"></div>
+      <div style="margin-top:12px; display:flex; gap:8px;">
+        <button class="btn btn-primary" style="flex:1;" onclick="newExercise()">🔀 Nuevo ejercicio</button>
+        <button class="btn btn-ghost" onclick="resetScore()">↺ Reiniciar puntaje</button>
+      </div>
+    </div>
+  </section>
+
+  <p class="muted" style="text-align:center;">Hecho para Química General II · CUCEI · A 25 °C el agua cumple [H⁺][OH⁻] = 1.0 × 10⁻¹⁴.</p>
+</div>
+
+<script>
+var Kw = 1.0e-14;
+var KaAc = 1.8e-5;
+var substance = 'hcl';
+var C = 0.01;
+
+var NAMES = {
+  hcl: { formula: 'HCl', kind: 'Ácido fuerte', note: 'El HCl se disocia por completo: [H⁺] = C.' },
+  naoh: { formula: 'NaOH', kind: 'Base fuerte', note: 'El NaOH se disocia por completo: [OH⁻] = C.' },
+  acetic: { formula: 'CH₃COOH', kind: 'Ácido débil', note: 'El ácido acético se disocia parcialmente: Ka = 1.8 × 10⁻⁵. Se usa x ≈ √(Ka · C).' }
+};
+
+function fmtSci(x) {
+  if (x === 0) return '0';
+  var e = Math.floor(Math.log10(x));
+  var m = x / Math.pow(10, e);
+  if (e >= -2 && e <= 1) return x.toPrecision(3);
+  return m.toFixed(2) + ' × 10<sup>' + e + '</sup>';
+}
+function fmtNum(x, d) { return x.toFixed(d === undefined ? 2 : d); }
+
+/* Cálculo central. Para el ácido débil se usa la aproximación x ≈ √(Ka·C)
+   y se reporta también el valor exacto (ecuación cuadrática) para comparar. */
+function compute(sub, c) {
+  var h, oh, ph, poh, extra = null;
+  if (sub === 'hcl') {
+    h = c; oh = Kw / h; ph = -Math.log10(h); poh = -Math.log10(oh);
+  } else if (sub === 'naoh') {
+    oh = c; h = Kw / oh; poh = -Math.log10(oh); ph = -Math.log10(h);
+  } else {
+    var xA = Math.sqrt(KaAc * c);
+    var pct = xA / c * 100;
+    var xExact = (-KaAc + Math.sqrt(KaAc * KaAc + 4 * KaAc * c)) / 2;
+    h = xA; oh = Kw / h; ph = -Math.log10(h); poh = -Math.log10(oh);
+    extra = { xAprox: xA, xExact: xExact, pct: pct, valid: pct < 5, phExact: -Math.log10(xExact) };
+  }
+  return { h: h, oh: oh, ph: ph, poh: poh, extra: extra };
+}
+
+function stepsHTML(sub, c, r) {
+  var n = NAMES[sub];
+  var s = [];
+  if (sub === 'hcl') {
+    s.push('<b>Paso 1.</b> El HCl es un ácido fuerte: se disocia al 100 %, así que [H⁺] = C = ' + fmtSci(c) + ' M.');
+    s.push('<b>Paso 2.</b> pH = −log[H⁺] = −log(' + fmtSci(c) + ') = <b>' + fmtNum(r.ph) + '</b>.');
+    s.push('<b>Paso 3.</b> [OH⁻] = Kw / [H⁺] = 1.0 × 10<sup>−14</sup> / ' + fmtSci(c) + ' = ' + fmtSci(r.oh) + ' M.');
+    s.push('<b>Paso 4.</b> pOH = −log[OH⁻] = <b>' + fmtNum(r.poh) + '</b>. Comprobación: pH + pOH = ' + fmtNum(r.ph + r.poh) + ' = 14 ✓');
+  } else if (sub === 'naoh') {
+    s.push('<b>Paso 1.</b> El NaOH es una base fuerte: se disocia al 100 %, así que [OH⁻] = C = ' + fmtSci(c) + ' M.');
+    s.push('<b>Paso 2.</b> pOH = −log[OH⁻] = −log(' + fmtSci(c) + ') = <b>' + fmtNum(r.poh) + '</b>.');
+    s.push('<b>Paso 3.</b> [H⁺] = Kw / [OH⁻] = 1.0 × 10<sup>−14</sup> / ' + fmtSci(c) + ' = ' + fmtSci(r.h) + ' M.');
+    s.push('<b>Paso 4.</b> pH = 14 − pOH = <b>' + fmtNum(r.ph) + '</b>. Comprobación: pH + pOH = ' + fmtNum(r.ph + r.poh) + ' = 14 ✓');
+  } else {
+    var ex = r.extra;
+    s.push('<b>Paso 1.</b> Equilibrio: CH₃COOH ⇌ CH₃COO⁻ + H⁺, con Ka = 1.8 × 10⁻⁵.');
+    s.push('<b>Paso 2.</b> Aproximación: x ≈ √(Ka · C) = √(1.8 × 10⁻⁵ × ' + fmtSci(c) + ') = ' + fmtSci(ex.xAprox) + ' M. Entonces [H⁺] ≈ x = ' + fmtSci(r.h) + ' M.');
+    s.push('<b>Paso 3.</b> pH = −log[H⁺] = −log(' + fmtSci(r.h) + ') = <b>' + fmtNum(r.ph) + '</b>.');
+    s.push('<b>Paso 4.</b> [OH⁻] = Kw / [H⁺] = ' + fmtSci(r.oh) + ' M y pOH = <b>' + fmtNum(r.poh) + '</b>.');
+    s.push('<b>Validez.</b> Grado de disociación ≈ ' + fmtNum(ex.pct, 2) + ' % ' + (ex.valid ? '(menor que 5 %: la aproximación <b>sí es válida</b>).' : '(mayor que 5 %: la aproximación <b>no es válida</b>; el valor exacto, resolviendo la cuadrática, es [H⁺] = ' + fmtSci(ex.xExact) + ' M, pH = ' + fmtNum(ex.phExact) + ').'));
+  }
+  return s.map(function (t) { return '<li>' + t + '</li>'; }).join('');
+}
+
+function render() {
+  var r = compute(substance, C);
+  document.getElementById('conc-show').innerHTML = 'C = ' + fmtSci(C) + ' M';
+  document.getElementById('ph-big').textContent = fmtNum(r.ph);
+  document.getElementById('res-h').innerHTML = fmtSci(r.h) + ' M';
+  document.getElementById('res-oh').innerHTML = fmtSci(r.oh) + ' M';
+  document.getElementById('res-ph').textContent = fmtNum(r.ph);
+  document.getElementById('res-poh').textContent = fmtNum(r.poh);
+  document.getElementById('ph-marker').style.left = (r.ph / 14 * 100) + '%';
+  var pill = document.getElementById('class-pill');
+  if (r.ph < 7) { pill.textContent = 'Ácido'; pill.className = 'pill pill-acid'; }
+  else if (r.ph > 7) { pill.textContent = 'Básico'; pill.className = 'pill pill-base'; }
+  else { pill.textContent = 'Neutro'; pill.className = 'pill pill-neutral'; }
+  document.getElementById('steps-list').innerHTML = stepsHTML(substance, C, r);
+  var wn = document.getElementById('weak-note');
+  if (r.extra) {
+    var ex = r.extra;
+    wn.innerHTML = '<div class="note ' + (ex.valid ? 'ok' : '') + '"><b>Ácido débil:</b> x ≈ √(Ka·C) = ' + fmtSci(ex.xAprox) + ' M · disociación ≈ ' + fmtNum(ex.pct, 2) + ' % · ' +
+      (ex.valid ? 'La aproximación <b>es válida</b> (menos del 5 %).' : 'La aproximación <b>no es válida</b> aquí (más del 5 %); el pH exacto es ' + fmtNum(ex.phExact) + '.') + '</div>';
+  } else { wn.innerHTML = ''; }
+}
+
+function setSubstance(s) {
+  substance = s;
+  ['hcl', 'naoh', 'acetic'].forEach(function (k) {
+    document.getElementById('ch-' + k).classList.toggle('active', k === s);
+  });
+  document.getElementById('substance-note').textContent = NAMES[s].note;
+  render();
+}
+
+function onSlider(v) {
+  C = Math.pow(10, parseFloat(v));
+  document.getElementById('conc-num').value = parseFloat(C.toPrecision(3));
+  render();
+}
+function onNumber(v) {
+  var x = parseFloat(v);
+  if (isNaN(x)) return;
+  x = Math.min(1, Math.max(0.0001, x));
+  C = x;
+  document.getElementById('conc-range').value = Math.log10(C);
+  render();
+}
+
+function showTab(t) {
+  document.getElementById('tab-sim').classList.toggle('hidden', t !== 'sim');
+  document.getElementById('tab-ex').classList.toggle('hidden', t !== 'ex');
+  document.getElementById('tab-sim-btn').className = 'btn ' + (t === 'sim' ? 'btn-primary' : 'btn-ghost');
+  document.getElementById('tab-ex-btn').className = 'btn ' + (t === 'ex' ? 'btn-primary' : 'btn-ghost');
+}
+
+/* ---- Ejercicios ---- */
+var ex = { sub: null, c: 0, answer: 0, good: 0, tries: 0, streak: 0, active: false };
+
+function newExercise() {
+  var subs = ['hcl', 'naoh', 'acetic'];
+  var sub = subs[Math.floor(Math.random() * subs.length)];
+  // Concentración log-uniforme; para el ácido débil solo valores donde la aproximación es válida (C ≥ 0.01 M).
+  var lo = sub === 'acetic' ? -2 : -4;
+  var exp = lo + Math.random() * (0 - lo);
+  var c = parseFloat(Math.pow(10, exp).toPrecision(2));
+  var r = compute(sub, c);
+  ex = { sub: sub, c: c, answer: r.ph, good: ex.good, tries: ex.tries, streak: ex.streak, active: true };
+  document.getElementById('ex-problem').innerHTML = 'Calcula el pH de una disolución de <b>' + NAMES[sub].formula + '</b> (' + NAMES[sub].kind + ') con C = <b>' + fmtSci(c) + ' M</b>';
+  document.getElementById('ex-answer').value = '';
+  document.getElementById('ex-feedback').innerHTML = '';
+  document.getElementById('ex-answer').focus();
+}
+
+function checkExercise() {
+  if (!ex.active) { document.getElementById('ex-feedback').innerHTML = '<div class="feedback bad">Primero pulsa «Nuevo ejercicio».</div>'; return; }
+  var v = parseFloat(document.getElementById('ex-answer').value);
+  if (isNaN(v)) { document.getElementById('ex-feedback').innerHTML = '<div class="feedback bad">Escribe un número para el pH.</div>'; return; }
+  var r = compute(ex.sub, ex.c);
+  var diff = Math.abs(v - ex.answer);
+  ex.tries++;
+  var ok = diff <= 0.1;
+  if (ok) { ex.good++; ex.streak++; } else { ex.streak = 0; }
+  document.getElementById('sc-good').textContent = ex.good;
+  document.getElementById('sc-tries').textContent = ex.tries;
+  document.getElementById('sc-streak').textContent = ex.streak;
+  var fb = ok
+    ? '<div class="feedback good"><b>¡Correcto!</b> El pH es ' + fmtNum(ex.answer) + ' (tu respuesta: ' + fmtNum(v) + ', diferencia ' + fmtNum(diff, 2) + ' ≤ 0.1).</div>'
+    : '<div class="feedback bad"><b>No es correcto.</b> El pH es ' + fmtNum(ex.answer) + ' (tu respuesta: ' + fmtNum(v) + ', diferencia ' + fmtNum(diff, 2) + ' &gt; 0.1).</div>';
+  fb += '<div class="steps" style="margin-top:10px;"><ol style="margin:0; padding-left:20px;">' + stepsHTML(ex.sub, ex.c, r) + '</ol></div>';
+  fb += '<p class="muted">Pulsa «Nuevo ejercicio» para seguir practicando.</p>';
+  document.getElementById('ex-feedback').innerHTML = fb;
+  ex.active = false;
+}
+
+function resetScore() {
+  ex.good = 0; ex.tries = 0; ex.streak = 0;
+  document.getElementById('sc-good').textContent = '0';
+  document.getElementById('sc-tries').textContent = '0';
+  document.getElementById('sc-streak').textContent = '0';
+  document.getElementById('ex-feedback').innerHTML = '';
+}
+
+render();
+</script>
+</body>
+</html>

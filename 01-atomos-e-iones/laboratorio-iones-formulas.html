@@ -5,13 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Laboratorio de Iones y Formulación Química | CUCEI</title>
   <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="../assets/vendor/tailwind-cdn.js"></script>
   <!-- FontAwesome Icons -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <!-- Google Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/vendor/fontawesome/css/all.min.css">
+  <!-- Google Fonts -->  <link rel="stylesheet" href="../assets/vendor/fonts/fonts.css">
 
   <style>
     body {
@@ -63,7 +60,10 @@
         display: none !important;
       }
     }
-  </style>
+  
+        /* iPhone: objetivo táctil mínimo ~44px en controles principales */
+        @media (pointer:coarse){ .preset-chip, .tab-btn { min-height: 44px; } button.w-8, button.w-9 { min-width: 44px; min-height: 44px; } }
+</style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col antialiased selection:bg-indigo-500 selection:text-white">
 

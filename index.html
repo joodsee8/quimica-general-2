@@ -4,76 +4,213 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Química General II — CUCEI</title>
-<script src="https://cdn.tailwindcss.com"></script>
+<script src="assets/vendor/tailwind-cdn.js"></script>
+<script>
+  // Aplicar el tema guardado antes de pintar (evita el parpadeo claro/oscuro).
+  try { var __t = JSON.parse(localStorage.getItem('qg2-hub-v2') || '{}'); if (__t.theme === 'dark') document.documentElement.classList.add('dark'); } catch (e) {}
+</script>
 <style>
-  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  /* ===== CSS crítico del hub (funciona aunque Tailwind no cargue) ===== */
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #f1f5f9; color: #1e293b; }
+  .view-hidden { display: none !important; }
+  header.site-header { background: #0f766e; color: #fff; position: sticky; top: 0; z-index: 20; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+  .header-inner { display: flex; align-items: center; gap: .6rem; max-width: 80rem; margin: 0 auto; padding: .6rem 1rem; }
+  .header-title { flex: 1; min-width: 0; }
+  .header-title h1 { margin: 0; font-size: 1.1rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .header-title p { margin: 0; font-size: .75rem; color: #99f6e4; line-height: 1.2; }
+  .chip { background: rgba(255,255,255,.16); padding: .25rem .6rem; border-radius: 9999px; font-size: .8rem; white-space: nowrap; }
+  .icon-btn { background: rgba(255,255,255,.16); color: #fff; border: 0; border-radius: .5rem; padding: .45rem .6rem; font-size: .85rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .icon-btn:hover { background: rgba(255,255,255,.3); }
+  .layout { display: flex; align-items: flex-start; max-width: 80rem; margin: 0 auto; }
+  .sidebar { width: 18rem; flex-shrink: 0; position: sticky; top: 57px; height: calc(100vh - 57px); overflow-y: auto; background: #fff; border-right: 1px solid #e2e8f0; padding: .75rem; }
+  main { flex: 1; min-width: 0; padding: 1rem; }
+  @media (max-width: 767px) {
+    .sidebar { display: none; }
+    .sidebar.open { display: block; position: fixed; left: 0; top: 0; bottom: 0; z-index: 40; box-shadow: 0 0 30px rgba(0,0,0,.35); height: 100vh; }
+    .hide-mobile { display: none !important; }
+  }
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: .75rem; box-shadow: 0 1px 3px rgba(0,0,0,.08); padding: 1rem; }
+  .btn { display: inline-block; padding: .5rem .8rem; border-radius: .5rem; font-weight: 600; font-size: .875rem; border: 1px solid #cbd5e1; background: #fff; color: #1e293b; cursor: pointer; text-decoration: none; }
+  .btn:hover { background: #f8fafc; }
+  .btn-primary { background: #059669; border-color: #059669; color: #fff; }
+  .btn-primary:hover { background: #047857; }
+  .btn-teal { background: #0f766e; border-color: #0f766e; color: #fff; }
+  .btn-teal:hover { background: #115e59; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .nav-item { display: flex; align-items: center; gap: .5rem; width: 100%; text-align: left; padding: .5rem .75rem; border-radius: .5rem; font-size: .875rem; background: none; border: 0; color: #1e293b; cursor: pointer; }
+  .nav-item:hover { background: #f1f5f9; }
   .nav-item.active { background: #0f766e; color: #fff; }
   .nav-item.active .badge { background: rgba(255,255,255,.2); color: #fff; }
-  #viewer-frame { width: 100%; height: calc(100vh - 210px); min-height: 560px; border: 0; background: #fff; }
-  @media (max-width: 768px) { #viewer-frame { height: calc(100vh - 260px); } }
+  .badge { display: inline-block; font-size: 10px; padding: .1rem .45rem; border-radius: 9999px; font-weight: 700; white-space: nowrap; }
+  .badge-sky { background: #e0f2fe; color: #075985; }
+  .badge-amber { background: #fef3c7; color: #92400e; }
+  .badge-purple { background: #ede9fe; color: #5b21b6; }
+  .badge-green { background: #d1fae5; color: #065f46; }
+  .badge-slate { background: #e2e8f0; color: #475569; }
+  .muted { color: #64748b; }
+  .grid-acts { display: grid; gap: .5rem; }
+  @media (min-width: 640px) { .grid-acts { grid-template-columns: 1fr 1fr; } }
+  .act-card { text-align: left; border: 1px solid #e2e8f0; border-radius: .6rem; padding: .75rem; background: #fff; cursor: pointer; width: 100%; }
+  .act-card:hover { border-color: #0f766e; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+  .act-card.soon { opacity: .65; cursor: pointer; }
+  #viewer-frame { width: 100%; height: calc(100vh - 210px); min-height: 560px; border: 0; background: #fff; display: block; }
+  @media (max-width: 768px) { #viewer-frame { height: calc(100vh - 280px); } }
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 1rem; }
+  .modal-card { background: #fff; color: #1e293b; border-radius: .75rem; padding: 1.25rem; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+  .modal-card input[type="text"] { width: 100%; padding: .55rem .7rem; border: 1px solid #cbd5e1; border-radius: .5rem; font-size: 1rem; margin-top: .25rem; }
+  .modal-card label { font-size: .85rem; font-weight: 600; display: block; margin-top: .75rem; }
+  table.data { width: 100%; border-collapse: collapse; font-size: .85rem; margin-top: .5rem; }
+  table.data th, table.data td { border-bottom: 1px solid #e2e8f0; padding: .45rem .3rem; text-align: left; }
+  .opt-btn { display: block; width: 100%; text-align: left; padding: .7rem .9rem; border: 1px solid #cbd5e1; border-radius: .6rem; background: #fff; color: #1e293b; cursor: pointer; font-size: .95rem; margin-top: .5rem; }
+  .opt-btn:hover:not(:disabled) { border-color: #0f766e; }
+  .opt-btn:disabled { cursor: default; }
+  .opt-btn.correct { background: #d1fae5; border-color: #059669; }
+  .opt-btn.wrong { background: #fee2e2; border-color: #dc2626; }
+  .opt-btn.dim { opacity: .55; }
+  #toast { position: fixed; bottom: 1.25rem; left: 50%; transform: translateX(-50%); background: #1e293b; color: #fff; padding: .6rem 1rem; border-radius: .6rem; font-size: .9rem; z-index: 60; box-shadow: 0 4px 16px rgba(0,0,0,.3); }
+  /* ===== Modo oscuro: solo el chrome del hub, los iframes no cambian ===== */
+  html.dark body { background: #0f172a; color: #e2e8f0; }
+  html.dark header.site-header { background: #134e4a; }
+  html.dark .sidebar { background: #1e293b; border-color: #334155; }
+  html.dark .card, html.dark .act-card, html.dark .modal-card { background: #1e293b; border-color: #334155; color: #e2e8f0; }
+  html.dark .btn { background: #334155; color: #e2e8f0; border-color: #475569; }
+  html.dark .btn:hover { background: #475569; }
+  html.dark .btn-primary { background: #059669; border-color: #059669; color: #fff; }
+  html.dark .btn-teal { background: #0f766e; border-color: #0f766e; color: #fff; }
+  html.dark .nav-item { color: #e2e8f0; }
+  html.dark .nav-item:hover { background: #334155; }
+  html.dark .muted { color: #94a3b8; }
+  html.dark .opt-btn { background: #1e293b; color: #e2e8f0; border-color: #475569; }
+  html.dark .opt-btn.correct { background: #14532d; border-color: #22c55e; }
+  html.dark .opt-btn.wrong { background: #7f1d1d; border-color: #ef4444; }
+  html.dark .modal-card input[type="text"] { background: #0f172a; color: #e2e8f0; border-color: #475569; }
+  html.dark table.data th, html.dark table.data td { border-color: #334155; }
+  html.dark .badge-sky { background: #0c4a6e; color: #bae6fd; }
+  html.dark .badge-amber { background: #78350f; color: #fde68a; }
+  html.dark .badge-purple { background: #4c1d95; color: #ddd6fe; }
+  html.dark .badge-green { background: #14532d; color: #bbf7d0; }
+  html.dark .badge-slate { background: #334155; color: #cbd5e1; }
 </style>
 </head>
-<body class="bg-slate-100 text-slate-800">
+<body>
 
-<header class="bg-teal-800 text-white sticky top-0 z-20 shadow">
-  <div class="max-w-7xl mx-auto px-4 py-3 flex items-center gap-3">
-    <button id="menu-btn" class="md:hidden text-2xl leading-none px-2" aria-label="Menú">☰</button>
-    <div class="text-2xl">🧪</div>
-    <div class="flex-1 min-w-0">
-      <h1 class="font-bold text-lg leading-tight truncate">Química General II</h1>
-      <p class="text-teal-200 text-xs leading-tight">Simuladores y juegos interactivos · CUCEI</p>
+<header class="site-header">
+  <div class="header-inner">
+    <button id="menu-btn" class="icon-btn" aria-label="Menú">☰</button>
+    <div style="font-size:1.4rem">🧪</div>
+    <div class="header-title">
+      <h1>Química General II</h1>
+      <p>Simuladores y juegos interactivos · CUCEI</p>
     </div>
-    <div class="hidden sm:block text-right">
-      <div id="progress-text" class="text-xs text-teal-100">0 de 11 completadas</div>
-      <div class="w-36 h-2 bg-teal-900 rounded-full mt-1 overflow-hidden">
-        <div id="progress-bar" class="h-full bg-emerald-400 rounded-full" style="width:0%"></div>
-      </div>
-    </div>
+    <span class="chip hide-mobile" title="Puntos: 100 por actividad, +50 en escape rooms">⭐ <b id="points-text">0</b> pts</span>
+    <span class="chip hide-mobile" title="Días consecutivos visitando el hub">🔥 <b id="streak-text">0</b></span>
+    <button id="student-chip" class="icon-btn" onclick="openStudentModal()" title="Tu perfil">👤 <span id="student-name-label">Mi perfil</span></button>
+    <button id="theme-btn" class="icon-btn" onclick="toggleTheme()" title="Modo oscuro / claro">🌙</button>
+    <button class="icon-btn" onclick="openTeacherPanel()" title="Panel del profesor">👩‍🏫 <span class="hide-mobile">Profesor</span></button>
   </div>
 </header>
 
-<div class="max-w-7xl mx-auto flex items-start">
+<div class="layout">
 
   <!-- Menú lateral -->
-  <nav id="sidebar" class="hidden md:block w-72 shrink-0 sticky top-[57px] h-[calc(100vh-57px)] overflow-y-auto bg-white border-r p-3">
-    <button onclick="showHome()" class="w-full text-left px-3 py-2 rounded-lg font-semibold hover:bg-slate-100">🏠 Inicio</button>
-    <div id="nav-modules" class="mt-2"></div>
-    <p class="text-xs text-slate-400 mt-4 px-3">Tu avance se guarda en este navegador.</p>
+  <nav id="sidebar" class="sidebar">
+    <button onclick="showHome()" class="nav-item" style="font-weight:700">🏠 Inicio</button>
+    <button onclick="openTeacherPanel()" class="nav-item">👩‍🏫 Panel del profesor</button>
+    <div id="nav-modules" style="margin-top:.5rem"></div>
+    <p class="muted" style="font-size:.75rem;margin:1rem .25rem 0">Tu avance se guarda en este navegador. Los datos no se envían a ningún servidor.</p>
   </nav>
 
   <!-- Contenido -->
-  <main class="flex-1 min-w-0 p-4">
+  <main>
 
     <!-- Vista inicio -->
     <section id="home-view">
-      <h2 class="text-xl font-bold mb-1">Ruta de aprendizaje</h2>
-      <p class="text-slate-500 text-sm mb-4">Sigue los módulos en orden o entra directo al tema que quieras practicar. Cada actividad se abre aquí mismo, en esta página.</p>
-      <div id="home-modules" class="space-y-4"></div>
+      <div id="continue-box" class="card view-hidden" style="margin-bottom:1rem;border-color:#059669"></div>
+      <div id="escape-badge-box" class="card view-hidden" style="margin-bottom:1rem;border-color:#7c3aed"></div>
+      <h2 style="font-size:1.25rem;font-weight:700;margin:.25rem 0">Ruta de aprendizaje</h2>
+      <p class="muted" style="font-size:.875rem;margin:0 0 1rem">Sigue los módulos en orden o entra directo al tema que quieras practicar. Cada actividad se abre aquí mismo, en esta página.</p>
+      <div id="home-modules" style="display:grid;gap:1rem"></div>
     </section>
 
     <!-- Vista actividad -->
-    <section id="viewer-view" class="hidden">
-      <div class="flex flex-wrap items-center gap-2 mb-3">
-        <button onclick="showHome()" class="px-3 py-2 rounded-lg bg-white border font-semibold text-sm hover:bg-slate-50">← Menú</button>
-        <h2 id="viewer-title" class="font-bold text-lg flex-1 min-w-0 truncate"></h2>
-        <button id="done-btn" onclick="toggleDone()" class="px-3 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold">✓ Marcar completada</button>
-        <a id="open-new-tab" href="#" target="_blank" rel="noopener" class="px-3 py-2 rounded-lg bg-white border text-sm font-semibold hover:bg-slate-50">Abrir en pestaña nueva ↗</a>
+    <section id="viewer-view" class="view-hidden">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-bottom:.75rem">
+        <button onclick="showHome()" class="btn">← Menú</button>
+        <h2 id="viewer-title" style="font-weight:700;font-size:1.1rem;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0"></h2>
+        <button id="copy-link-btn" onclick="copyActivityLink()" class="btn">🔗 Copiar enlace</button>
+        <button id="done-btn" onclick="toggleDone()" class="btn btn-primary">✓ Marcar completada</button>
+        <a id="open-new-tab" href="#" target="_blank" rel="noopener" class="btn">Abrir en pestaña nueva ↗</a>
       </div>
-      <div class="bg-white rounded-xl shadow overflow-hidden">
+      <div class="card" style="padding:0;overflow:hidden">
         <iframe id="viewer-frame" title="Actividad" allowfullscreen></iframe>
+        <div id="soon-box" class="view-hidden" style="padding:2.5rem 1.5rem;text-align:center">
+          <div style="font-size:2.5rem">🚧</div>
+          <h3 style="font-size:1.15rem;font-weight:700;margin:.5rem 0">Esta actividad llega pronto</h3>
+          <p class="muted" style="font-size:.9rem;max-width:420px;margin:0 auto">Todavía estamos preparando este simulador. Mientras tanto puedes seguir con los demás módulos de la ruta.</p>
+          <button onclick="showHome()" class="btn btn-teal" style="margin-top:1rem">Volver a la ruta</button>
+        </div>
       </div>
-      <p id="viewer-desc" class="text-sm text-slate-500 mt-2"></p>
+      <p id="viewer-desc" class="muted" style="font-size:.875rem;margin-top:.5rem"></p>
+    </section>
+
+    <!-- Vista examen -->
+    <section id="exam-view" class="view-hidden">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-bottom:.75rem">
+        <button onclick="showHome()" class="btn">← Menú</button>
+        <h2 id="exam-title" style="font-weight:700;font-size:1.1rem;flex:1;margin:0"></h2>
+      </div>
+      <div class="card" id="exam-body"></div>
     </section>
 
   </main>
 </div>
 
+<!-- Modal: identidad del estudiante -->
+<div id="student-modal" class="modal-overlay view-hidden">
+  <div class="modal-card">
+    <h3 style="margin:0;font-size:1.15rem;font-weight:700">👤 ¿Quién está aprendiendo?</h3>
+    <p class="muted" style="font-size:.875rem">Tu nombre y código se guardan solo en este navegador y se usan para identificarte en las actividades (por ejemplo, en el laboratorio de iones).</p>
+    <label for="student-name">Nombre</label>
+    <input type="text" id="student-name" placeholder="Ej. Jose Francisco Arteaga Orozco" autocomplete="name">
+    <label for="student-code">Código de estudiante</label>
+    <input type="text" id="student-code" placeholder="Ej. 123456789" inputmode="numeric" autocomplete="off">
+    <div style="display:flex;gap:.5rem;margin-top:1rem;justify-content:flex-end">
+      <button class="btn" onclick="closeStudentModal(true)">Ahora no</button>
+      <button class="btn btn-primary" onclick="saveStudent()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: panel del profesor -->
+<div id="teacher-modal" class="modal-overlay view-hidden">
+  <div class="modal-card" style="max-width:640px">
+    <h3 style="margin:0;font-size:1.15rem;font-weight:700">👩‍🏫 Panel del profesor</h3>
+    <p class="muted" style="font-size:.85rem">Estos datos son <b>solo de este navegador</b>: no hay servidor ni cuentas. El avance que ves aquí es el de quien usa este dispositivo.</p>
+    <label for="group-code">Código de grupo</label>
+    <input type="text" id="group-code" placeholder="Ej. D04" oninput="saveGroupCode(this.value)">
+    <div style="margin-top:.75rem">
+      <button class="btn" onclick="copyGroupLink()">🔗 Copiar enlace con el grupo</button>
+      <button class="btn btn-primary" onclick="exportCSV()">⬇ Exportar CSV</button>
+    </div>
+    <div id="teacher-table"></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:1rem">
+      <button class="btn" onclick="closeTeacherPanel()">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="view-hidden"></div>
+
 <script>
+/* ================= Datos ================= */
 const MODULES = [
   { id: 'm1', num: '01', title: 'Átomos e iones', desc: 'La base: qué hay dentro del átomo y cómo se forman los iones.' },
   { id: 'm2', num: '02', title: 'Formulación y oxidación', desc: 'Escribir fórmulas y asignar estados de oxidación.' },
   { id: 'm3', num: '03', title: 'Redox', desc: 'Balanceo redox por tres métodos y práctica con juegos.' },
   { id: 'm4', num: '04', title: 'Disoluciones y coligativas', desc: 'Concentración de disoluciones y propiedades coligativas.' },
+  { id: 'm5', num: '05', title: 'Ácidos y bases', desc: 'pH, ácidos y bases fuertes y débiles, y neutralización.' },
+  { id: 'm6', num: '06', title: 'Equilibrio químico', desc: 'La constante de equilibrio y el principio de Le Chatelier.' },
 ];
 
 const ACTIVITIES = [
@@ -82,110 +219,511 @@ const ACTIVITIES = [
   { id: 'ahorcado', module: 'm2', type: 'Juego', title: 'Ahorcado Químico', desc: 'Adivina la fórmula del compuesto y después asigna los estados de oxidación.', path: '02-formulacion-oxidacion/ahorcado-quimico.html' },
   { id: 'redox-eo', module: 'm3', type: 'Simulador', title: 'Simulador Redox · Estado de oxidación', desc: 'Balancea reacciones redox por el método del estado de oxidación. Banco de 21 reacciones.', path: '03-redox/simulador-redox-estado-oxidacion.html' },
   { id: 'canon', module: 'm3', type: 'Juego', title: 'Cañón de Electrones', desc: 'Arcade: dispara electrones y reduce los iones correctos.', path: '03-redox/canon-electrones.html' },
-  { id: 'asylum-alg', module: 'm3', type: 'Escape room', title: 'The Redox Asylum · Método algebraico', desc: 'Escapa del laboratorio balanceando por el método algebraico. 4 cuartos.', path: '03-redox/escape-asylum-algebraico.html' },
-  { id: 'asylum-eo', module: 'm3', type: 'Escape room', title: 'Escape Room Redox · Estado de oxidación', desc: 'Escapa del laboratorio balanceando por estados de oxidación.', path: '03-redox/escape-asylum-estado-oxidacion.html' },
-  { id: 'samael', module: 'm3', type: 'Escape room', title: 'S.A.M.A.E.L. · Ion-electrón', desc: 'Escape room redox por el método del ion-electrón, contra reloj.', path: '03-redox/escape-samael-ion-electron.html' },
+  { id: 'asylum-alg', module: 'm3', type: 'Escape room', level: 1, title: 'The Redox Asylum · Método algebraico', desc: 'Nivel 1 de la ruta de escape: escapa del laboratorio balanceando por el método algebraico. 4 cuartos.', path: '03-redox/escape-asylum-algebraico.html' },
+  { id: 'asylum-eo', module: 'm3', type: 'Escape room', level: 2, title: 'Escape Room Redox · Estado de oxidación', desc: 'Nivel 2 de la ruta de escape: escapa balanceando por estados de oxidación.', path: '03-redox/escape-asylum-estado-oxidacion.html' },
+  { id: 'samael', module: 'm3', type: 'Escape room', level: 3, title: 'S.A.M.A.E.L. · Ion-electrón', desc: 'Nivel 3 de la ruta de escape: escape room redox por el método del ion-electrón, contra reloj.', path: '03-redox/escape-samael-ion-electron.html' },
   { id: 'disoluciones', module: 'm4', type: 'Simulador', title: 'Simulador de Disoluciones', desc: 'Molaridad, molalidad, presión osmótica y más, con ejercicios y panel del profesor.', path: '04-disoluciones/simulador-disoluciones.html' },
   { id: 'coligativas', module: 'm4', type: 'Simulador', title: 'Propiedades Coligativas', desc: 'Aumento ebulloscópico y descenso crioscópico con fórmulas y ejercicios.', path: '04-disoluciones/propiedades-coligativas.html' },
   { id: 'terror', module: 'm4', type: 'Escape room', title: 'Laboratorio Maldito · Concentraciones', desc: 'Escape room de unidades de concentración: % masa, molaridad, ppm, fracción molar...', path: '04-disoluciones/escape-laboratorio-maldito.html' },
+  { id: 'ph', module: 'm5', type: 'Simulador', title: 'Simulador de pH · Ácidos y bases', desc: 'Explora el pH, la fuerza de ácidos y bases y las neutralizaciones.', path: '05-acidos-bases/simulador-ph.html' },
+  { id: 'equilibrio', module: 'm6', type: 'Simulador', title: 'Simulador de Equilibrio Químico', desc: 'La constante de equilibrio y cómo responde el sistema a los cambios (Le Chatelier).', path: '06-equilibrio/simulador-equilibrio.html' },
 ];
 
-const STORE_KEY = 'qg2-progreso-v1';
-let store = { visited: [], done: [] };
-try { store = Object.assign(store, JSON.parse(localStorage.getItem(STORE_KEY) || '{}')); } catch (e) {}
-function saveStore() { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) {} }
+const ESCAPE_ROUTE = ['asylum-alg', 'asylum-eo', 'samael'];
+const EXAM_MODULES = ['m1', 'm2', 'm3', 'm4'];
 
-let currentId = null;
-const badgeColor = t => t === 'Simulador' ? 'bg-sky-100 text-sky-800' : t === 'Juego' ? 'bg-amber-100 text-amber-800' : 'bg-purple-100 text-purple-800';
-const mark = id => store.done.includes(id) ? '✓ ' : (store.visited.includes(id) ? '· ' : '');
+/* Exámenes: 5 preguntas por módulo (20 en total). Todas verificadas. */
+const EXAMS = {
+  m1: [
+    { q: 'Un átomo tiene 11 protones y 12 neutrones. ¿Cuál es su número atómico (Z) y su número de masa (A)?', o: ['Z = 11, A = 23', 'Z = 12, A = 11', 'Z = 11, A = 12', 'Z = 23, A = 11'], a: 0, e: 'Z es el número de protones (11) y A = protones + neutrones = 11 + 12 = 23. Es el sodio.' },
+    { q: 'El ion Ca²⁺ se forma cuando el átomo de calcio…', o: ['Pierde 2 electrones', 'Gana 2 electrones', 'Pierde 2 protones', 'Gana 2 neutrones'], a: 0, e: 'El calcio tiene 20 protones y 20 electrones; al perder 2 electrones queda con 18 electrones y carga +2.' },
+    { q: '¿Cuántos electrones tiene el ion cloruro, Cl⁻?', o: ['16', '17', '18', '19'], a: 2, e: 'El cloro tiene 17 protones. Al ganar 1 electrón, el ion Cl⁻ tiene 17 + 1 = 18 electrones.' },
+    { q: 'El carbono-12 y el carbono-14 son…', o: ['Isótopos', 'Isóbaros', 'Alótropos', 'Iones'], a: 0, e: 'Tienen el mismo número atómico (Z = 6) pero distinto número de masa: son isótopos del carbono.' },
+    { q: 'Un ion O²⁻ tiene 10 electrones. ¿Cuántos protones tiene?', o: ['6', '8', '10', '12'], a: 1, e: 'La carga es protones − electrones = −2, así que protones = 10 − 2 = 8. Es el oxígeno.' },
+  ],
+  m2: [
+    { q: '¿Cuál es el estado de oxidación del azufre en el H₂SO₄?', o: ['+2', '+4', '+6', '−2'], a: 2, e: '2(+1) + x + 4(−2) = 0 → x = +6.' },
+    { q: '¿Cuál es la fórmula del cloruro de aluminio?', o: ['AlCl', 'AlCl₂', 'AlCl₃', 'Al₂Cl₃'], a: 2, e: 'Al³⁺ necesita tres Cl⁻ para neutralizar la carga: AlCl₃.' },
+    { q: '¿Cuál es el estado de oxidación del manganeso en el KMnO₄?', o: ['+2', '+4', '+6', '+7'], a: 3, e: '+1 + x + 4(−2) = 0 → x = +7.' },
+    { q: '¿Cuál es la fórmula del óxido de hierro(III)?', o: ['FeO', 'Fe₂O₃', 'Fe₃O₄', 'FeO₂'], a: 1, e: 'Fe³⁺ con O²⁻: el mínimo común múltiplo es 6, así que Fe₂O₃.' },
+    { q: '¿Cuál es el estado de oxidación del nitrógeno en el ion nitrato, NO₃⁻?', o: ['+3', '+4', '+5', '−1'], a: 2, e: 'x + 3(−2) = −1 → x = +5.' },
+  ],
+  m3: [
+    { q: 'En la reacción Zn + CuSO₄ → ZnSO₄ + Cu, ¿quién es el agente reductor?', o: ['El Cu²⁺', 'El Zn', 'El SO₄²⁻', 'El Cu'], a: 1, e: 'El Zn pasa de 0 a +2: se oxida y cede electrones, por eso es el agente reductor.' },
+    { q: 'En 2H₂ + O₂ → 2H₂O, ¿cuál es el agente oxidante?', o: ['El H₂', 'El O₂', 'El H₂O', 'Ninguno'], a: 1, e: 'El oxígeno pasa de 0 a −2: se reduce y oxida al hidrógeno, así que el O₂ es el agente oxidante.' },
+    { q: 'En la combustión balanceada C₃H₈ + 5O₂ → 3CO₂ + 4H₂O, ¿cuál es el coeficiente del O₂?', o: ['3', '4', '5', '8'], a: 2, e: 'Hay 3×2 + 4 = 10 átomos de O en productos, así que se necesitan 5 moléculas de O₂.' },
+    { q: 'En Fe + 2HCl → FeCl₂ + H₂, ¿qué le pasa al hierro?', o: ['Se reduce', 'Se oxida: pasa de 0 a +2', 'No cambia', 'Gana 2 electrones'], a: 1, e: 'El Fe pasa de estado de oxidación 0 a +2: pierde electrones, se oxida.' },
+    { q: 'Para balancear el oxígeno en medio ácido con el método del ion-electrón se agrega…', o: ['O₂', 'OH⁻', 'H₂O (y H⁺ para el hidrógeno)', 'H₂'], a: 2, e: 'En medio ácido se agrega una molécula de H₂O por cada oxígeno que falta, y luego H⁺ para balancear el hidrógeno.' },
+  ],
+  m4: [
+    { q: '¿Cuál es la molaridad de una disolución con 0.5 mol de soluto en 250 mL?', o: ['0.5 M', '1.0 M', '2.0 M', '4.0 M'], a: 2, e: 'M = n / V(L) = 0.5 mol / 0.25 L = 2.0 M.' },
+    { q: '¿Cuál es la molalidad de una disolución con 0.2 mol de soluto en 500 g de disolvente?', o: ['0.10 m', '0.20 m', '0.40 m', '2.50 m'], a: 2, e: 'm = n / kg disolvente = 0.2 / 0.5 = 0.40 m.' },
+    { q: 'Con Kb del agua = 0.512 °C·kg/mol, ¿cuánto aumenta el punto de ebullición de una disolución 1.0 m (no electrolito)?', o: ['0.256 °C', '0.512 °C', '1.86 °C', '2.0 °C'], a: 1, e: 'ΔTb = Kb · m = 0.512 × 1.0 = 0.512 °C.' },
+    { q: '¿Cuál es la presión osmótica de una disolución 1.0 mol/L a 300 K? (R = 0.082 atm·L/mol·K)', o: ['0.27 atm', '2.46 atm', '24.6 atm', '246 atm'], a: 2, e: 'π = MRT = 1.0 × 0.082 × 300 = 24.6 atm.' },
+    { q: 'Con Kf del agua = 1.86 °C·kg/mol, ¿a qué temperatura congela una disolución acuosa 1.0 m (no electrolito)?', o: ['0 °C', '−0.93 °C', '−1.86 °C', '−3.72 °C'], a: 2, e: 'ΔTf = Kf · m = 1.86 °C, así que congela a 0 − 1.86 = −1.86 °C.' },
+  ],
+};
+
+/* ================= Almacenamiento (progreso v2) ================= */
+const OLD_KEY = 'qg2-progreso-v1';
+const NEW_KEY = 'qg2-hub-v2';
+const LEGACY_NAME_KEY = 'cucei_chem_student_name';
+const LEGACY_CODE_KEY = 'cucei_chem_student_code';
+
+function todayStr() { return new Date().toISOString().slice(0, 10); }
+function yesterdayStr() { const d = new Date(); d.setDate(d.getDate() - 1); return d.toISOString().slice(0, 10); }
+
+function emptyStore() {
+  return { v: 2, visited: {}, done: {}, exams: {}, student: { name: '', code: '' }, studentDismissed: false, group: '', theme: 'light', streak: { last: '', count: 0 }, lastActivity: null };
+}
+
+function loadStore() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(NEW_KEY) || 'null'); } catch (e) {}
+  if (s && s.v === 2) return Object.assign(emptyStore(), s);
+  // Migración desde la v1 (listas visited/done) sin borrar la clave vieja.
+  s = emptyStore();
+  try {
+    const old = JSON.parse(localStorage.getItem(OLD_KEY) || 'null');
+    if (old) {
+      const t = todayStr();
+      (old.visited || []).forEach(id => { s.visited[id] = t; });
+      (old.done || []).forEach(id => { s.done[id] = t; });
+    }
+  } catch (e) {}
+  // La identidad también puede venir de las claves que ya usa el laboratorio de iones.
+  try {
+    s.student.name = localStorage.getItem(LEGACY_NAME_KEY) || '';
+    s.student.code = localStorage.getItem(LEGACY_CODE_KEY) || '';
+  } catch (e) {}
+  return s;
+}
+
+let store = loadStore();
+function saveStore() { try { localStorage.setItem(NEW_KEY, JSON.stringify(store)); } catch (e) {} }
+
+// Racha de días consecutivos: se actualiza al cargar el hub.
+(function updateStreak() {
+  const t = todayStr(), last = store.streak.last;
+  if (last === t) return;
+  if (last === yesterdayStr()) store.streak.count += 1;
+  else store.streak.count = 1;
+  store.streak.last = t;
+  saveStore();
+})();
+
+function activityById(id) { return ACTIVITIES.find(x => x.id === id); }
+function moduleById(id) { return MODULES.find(x => x.id === id); }
+function points() {
+  let p = 0;
+  for (const id in store.done) {
+    const a = activityById(id);
+    if (!a) continue;
+    p += 100 + (a.type === 'Escape room' ? 50 : 0);
+  }
+  return p;
+}
+function moduleDone(mid) {
+  const acts = ACTIVITIES.filter(a => a.module === mid);
+  return acts.length > 0 && acts.every(a => store.done[a.id]);
+}
+function escapeMaster() { return ESCAPE_ROUTE.every(id => store.done[id]); }
+function mark(id) { return store.done[id] ? '✓ ' : (store.visited[id] ? '· ' : ''); }
+function badgeColor(t) { return t === 'Simulador' ? 'badge-sky' : t === 'Juego' ? 'badge-amber' : 'badge-purple'; }
+
+/* Disponibilidad de las actividades nuevas (m5/m6): se comprueba con fetch. */
+const availability = {}; // id -> true (existe) | false (404) | null (no se pudo comprobar, p. ej. file://)
+function isAvailable(a) {
+  if (availability[a.id] === false) return false;
+  return true;
+}
+
+/* ================= Tema oscuro ================= */
+function applyTheme() {
+  document.documentElement.classList.toggle('dark', store.theme === 'dark');
+  document.getElementById('theme-btn').textContent = store.theme === 'dark' ? '☀️' : '🌙';
+}
+function toggleTheme() {
+  store.theme = store.theme === 'dark' ? 'light' : 'dark';
+  saveStore(); applyTheme();
+}
+
+/* ================= Utilidades ================= */
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.remove('view-hidden');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.add('view-hidden'), 2500);
+}
+function copyText(text, okMsg) {
+  const done = () => showToast(okMsg || 'Enlace copiado');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
+  } else fallbackCopy(text, done);
+}
+function fallbackCopy(text, done) {
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); done(); } catch (e) { showToast('No se pudo copiar el enlace'); }
+  document.body.removeChild(ta);
+}
+function buildURL(activityId) {
+  const p = new URLSearchParams();
+  if (activityId) p.set('actividad', activityId);
+  if (store.group) p.set('grupo', store.group);
+  const q = p.toString();
+  return location.pathname + (q ? '?' + q : '');
+}
+function updateURL(activityId) { history.replaceState(null, '', buildURL(activityId)); }
+
+/* ================= Render: encabezado / inicio / menú ================= */
+function renderHeader() {
+  document.getElementById('points-text').textContent = points();
+  document.getElementById('streak-text').textContent = store.streak.count;
+  document.getElementById('student-name-label').textContent = store.student.name ? store.student.name.split(' ')[0] : 'Mi perfil';
+  const n = Object.keys(store.done).length, total = ACTIVITIES.length;
+  const bar = document.getElementById('progress-bar'), txt = document.getElementById('progress-text');
+  if (bar) bar.style.width = (n / total * 100) + '%';
+  if (txt) txt.textContent = n + ' de ' + total + ' completadas';
+}
+
+function levelBadge(a) {
+  if (a.level) return ' <span class="badge badge-purple">Nivel ' + a.level + '</span>';
+  return '';
+}
+function soonBadge(a) {
+  return availability[a.id] === false ? ' <span class="badge badge-slate">Próximamente</span>' : '';
+}
 
 function renderNav() {
-  document.getElementById('nav-modules').innerHTML = MODULES.map(m => `
-    <div class="mt-3">
-      <p class="px-3 text-xs font-bold text-slate-400 uppercase">${m.num} · ${m.title}</p>
-      ${ACTIVITIES.filter(a => a.module === m.id).map(a => `
-        <button data-act="${a.id}" onclick="openActivity('${a.id}')" class="nav-item w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-slate-100 flex items-center gap-2">
-          <span class="flex-1">${mark(a.id)}${a.title}</span>
-          <span class="badge text-[10px] px-1.5 py-0.5 rounded-full ${badgeColor(a.type)}">${a.type}</span>
-        </button>`).join('')}
-    </div>`).join('');
+  document.getElementById('nav-modules').innerHTML = MODULES.map(m => {
+    const acts = ACTIVITIES.filter(a => a.module === m.id);
+    return '<div style="margin-top:.75rem">' +
+      '<p style="padding:0 .75rem;font-size:.72rem;font-weight:700;color:#94a3b8;text-transform:uppercase">' + m.num + ' · ' + m.title + (moduleDone(m.id) ? ' 🏅' : '') + '</p>' +
+      acts.map(a =>
+        '<button data-act="' + a.id + '" onclick="openActivity(\'' + a.id + '\')" class="nav-item">' +
+          '<span style="flex:1">' + mark(a.id) + a.title + '</span>' +
+          '<span class="badge ' + badgeColor(a.type) + '">' + a.type + '</span>' +
+        '</button>').join('') +
+    '</div>';
+  }).join('');
 }
 
 function renderHome() {
-  document.getElementById('home-modules').innerHTML = MODULES.map(m => `
-    <div class="bg-white rounded-xl shadow p-4">
-      <h3 class="font-bold">${m.num} · ${m.title}</h3>
-      <p class="text-sm text-slate-500 mb-3">${m.desc}</p>
-      <div class="grid sm:grid-cols-2 gap-2">
-        ${ACTIVITIES.filter(a => a.module === m.id).map(a => `
-          <button onclick="openActivity('${a.id}')" class="text-left border rounded-lg p-3 hover:border-teal-600 hover:shadow-sm">
-            <span class="text-[10px] px-1.5 py-0.5 rounded-full ${badgeColor(a.type)}">${a.type}</span>
-            <span class="block font-semibold text-sm mt-1">${mark(a.id)}${a.title}</span>
-            <span class="block text-xs text-slate-500 mt-0.5">${a.desc}</span>
-          </button>`).join('')}
-      </div>
-    </div>`).join('');
-  const n = store.done.length, total = ACTIVITIES.length;
-  document.getElementById('progress-text').textContent = `${n} de ${total} completadas`;
-  document.getElementById('progress-bar').style.width = (n / total * 100) + '%';
+  renderHeader();
+  // Continuar donde ibas
+  const cb = document.getElementById('continue-box');
+  const last = store.lastActivity ? activityById(store.lastActivity) : null;
+  if (last) {
+    cb.classList.remove('view-hidden');
+    cb.innerHTML = '<b>▶ Continuar donde ibas:</b> ' + last.title +
+      ' <button class="btn btn-teal" style="float:right" onclick="openActivity(\'' + last.id + '\')">Continuar</button>' +
+      '<div class="muted" style="font-size:.85rem">' + moduleById(last.module).title + ' · ' + last.type + '</div>';
+  } else cb.classList.add('view-hidden');
+  // Insignia Maestro del escape
+  const eb = document.getElementById('escape-badge-box');
+  if (escapeMaster()) {
+    eb.classList.remove('view-hidden');
+    eb.innerHTML = '🏅 <b>Maestro del escape:</b> completaste los 3 niveles de la ruta de escape redox. ¡El laboratorio es tuyo!';
+  } else eb.classList.add('view-hidden');
+
+  document.getElementById('home-modules').innerHTML = MODULES.map(m => {
+    const acts = ACTIVITIES.filter(a => a.module === m.id);
+    const exam = EXAMS[m.id] ? store.exams[m.id] : null;
+    let examHtml = '';
+    if (EXAMS[m.id]) {
+      const status = exam ? (exam.passed ? ' ✅ Aprobado (' + exam.score + '/5)' : ' · Último intento: ' + exam.score + '/5') : '';
+      examHtml = '<button class="btn" style="margin-top:.5rem" onclick="startExam(\'' + m.id + '\')">📝 Examen del módulo' + status + '</button>';
+    }
+    let extra = '';
+    if (m.id === 'm3') {
+      const doneCount = ESCAPE_ROUTE.filter(id => store.done[id]).length;
+      extra = '<div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:.6rem;padding:.75rem;margin-bottom:.5rem;font-size:.875rem">' +
+        '🔒 <b>La ruta de escape:</b> el laboratorio quedó sellado tras un experimento fallido. Para salir tendrás que balancear redox con los tres métodos, uno por nivel: ' +
+        '<b>Nivel 1</b> algebraico, <b>Nivel 2</b> estado de oxidación y <b>Nivel 3</b> ion-electrón. Sin bloqueo: puedes jugarlos en el orden que quieras. ' +
+        'Completados: ' + doneCount + ' de 3.' + (escapeMaster() ? ' 🏅 <b>Maestro del escape</b>' : '') + '</div>';
+    }
+    if ((m.id === 'm5' || m.id === 'm6') && acts.some(a => availability[a.id] === false)) {
+      extra += '<p class="muted" style="font-size:.85rem">🚧 La actividad de este módulo todavía está en preparación.</p>';
+    }
+    return '<div class="card">' +
+      '<h3 style="font-weight:700;margin:0">' + m.num + ' · ' + m.title + (moduleDone(m.id) ? ' 🏅 <span class="badge badge-green">Módulo completo</span>' : '') + '</h3>' +
+      '<p class="muted" style="font-size:.875rem;margin:.25rem 0 .75rem">' + m.desc + '</p>' +
+      extra +
+      '<div class="grid-acts">' +
+        acts.map(a =>
+          '<button onclick="openActivity(\'' + a.id + '\')" class="act-card' + (availability[a.id] === false ? ' soon' : '') + '">' +
+            '<span class="badge ' + badgeColor(a.type) + '">' + a.type + '</span>' + levelBadge(a) + soonBadge(a) +
+            '<span style="display:block;font-weight:600;font-size:.875rem;margin-top:.35rem">' + mark(a.id) + a.title + '</span>' +
+            '<span style="display:block;font-size:.75rem;color:#64748b;margin-top:.15rem">' + a.desc + '</span>' +
+          '</button>').join('') +
+      '</div>' + examHtml +
+    '</div>';
+  }).join('');
 }
 
-function openActivity(id) {
-  const a = ACTIVITIES.find(x => x.id === id);
-  if (!a) return;
-  currentId = id;
-  if (!store.visited.includes(id)) { store.visited.push(id); saveStore(); }
-  document.getElementById('viewer-title').textContent = a.title;
-  document.getElementById('viewer-desc').textContent = a.desc;
-  document.getElementById('open-new-tab').href = a.path;
-  document.getElementById('viewer-frame').src = a.path;
-  document.getElementById('home-view').classList.add('hidden');
-  document.getElementById('viewer-view').classList.remove('hidden');
-  document.querySelectorAll('.nav-item').forEach(el => el.classList.toggle('active', el.dataset.act === id));
-  updateDoneBtn();
-  renderNav();
-  document.getElementById('sidebar').classList.add('hidden');
-  document.getElementById('sidebar').classList.remove('block');
-  window.scrollTo({ top: 0 });
+/* ================= Vistas ================= */
+let currentId = null;
+let currentExam = null;
+
+function hideAllViews() {
+  ['home-view', 'viewer-view', 'exam-view'].forEach(id => document.getElementById(id).classList.add('view-hidden'));
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
 }
 
 function showHome() {
-  currentId = null;
+  currentId = null; currentExam = null;
   document.getElementById('viewer-frame').src = 'about:blank';
-  document.getElementById('viewer-view').classList.add('hidden');
-  document.getElementById('home-view').classList.remove('hidden');
-  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  hideAllViews();
+  document.getElementById('home-view').classList.remove('view-hidden');
+  updateURL(null);
   renderHome(); renderNav();
+}
+
+function openActivity(id) {
+  const a = activityById(id);
+  if (!a) return;
+  // Actividades nuevas: si aún no se comprobó si el archivo existe, comprobarlo antes de abrir.
+  if ((a.module === 'm5' || a.module === 'm6') && availability[a.id] === undefined) {
+    fetch(a.path, { method: 'HEAD' }).then(r => { availability[a.id] = r.ok; openActivity(id); })
+      .catch(() => { availability[a.id] = null; openActivity(id); });
+    return;
+  }
+  currentId = id; currentExam = null;
+  hideAllViews();
+  document.getElementById('viewer-view').classList.remove('view-hidden');
+  document.getElementById('viewer-title').textContent = a.title;
+  document.getElementById('viewer-desc').textContent = a.desc;
+  document.getElementById('open-new-tab').href = a.path;
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.toggle('active', el.dataset.act === id));
+  closeSidebarMobile();
+  if (!isAvailable(a)) {
+    // La actividad nueva aún no existe: mensaje amable en vez de un iframe roto.
+    document.getElementById('viewer-frame').classList.add('view-hidden');
+    document.getElementById('soon-box').classList.remove('view-hidden');
+    document.getElementById('done-btn').disabled = true;
+    document.getElementById('copy-link-btn').disabled = true;
+    updateURL(id);
+    window.scrollTo({ top: 0 });
+    return;
+  }
+  document.getElementById('viewer-frame').classList.remove('view-hidden');
+  document.getElementById('soon-box').classList.add('view-hidden');
+  document.getElementById('done-btn').disabled = false;
+  document.getElementById('copy-link-btn').disabled = false;
+  if (!store.visited[id]) store.visited[id] = todayStr();
+  store.lastActivity = id;
+  saveStore();
+  document.getElementById('viewer-frame').src = a.path;
+  updateURL(id);
+  updateDoneBtn();
+  renderNav(); renderHome();
+  window.scrollTo({ top: 0 });
 }
 
 function updateDoneBtn() {
   const btn = document.getElementById('done-btn');
-  const done = store.done.includes(currentId);
+  const done = !!store.done[currentId];
   btn.textContent = done ? '✓ Completada — quitar marca' : '✓ Marcar completada';
-  btn.className = 'px-3 py-2 rounded-lg text-sm font-semibold ' + (done ? 'bg-slate-200 text-slate-700' : 'bg-emerald-600 text-white');
+  btn.className = 'btn ' + (done ? '' : 'btn-primary');
 }
 
 function toggleDone() {
   if (!currentId) return;
-  const i = store.done.indexOf(currentId);
-  if (i >= 0) store.done.splice(i, 1); else store.done.push(currentId);
+  if (store.done[currentId]) delete store.done[currentId];
+  else store.done[currentId] = todayStr();
   saveStore(); updateDoneBtn(); renderNav(); renderHome();
+  showToast(store.done[currentId] ? '¡Completada! +' + (activityById(currentId).type === 'Escape room' ? '150' : '100') + ' puntos' : 'Marca quitada');
 }
 
+function copyActivityLink() {
+  if (!currentId) return;
+  copyText(location.origin + location.pathname.replace(/[^/]*$/, '') + buildURL(currentId).replace(/^\//, ''), 'Enlace de la actividad copiado');
+}
+
+/* ================= Exámenes ================= */
+let examState = null;
+function startExam(mid) {
+  const m = moduleById(mid);
+  if (!m || !EXAMS[mid]) return;
+  currentExam = mid;
+  examState = { mid, idx: 0, score: 0, answered: false };
+  hideAllViews();
+  document.getElementById('exam-view').classList.remove('view-hidden');
+  document.getElementById('exam-title').textContent = '📝 Examen del módulo ' + m.num + ' · ' + m.title;
+  closeSidebarMobile();
+  renderExamQuestion();
+  window.scrollTo({ top: 0 });
+}
+function renderExamQuestion() {
+  const qs = EXAMS[examState.mid];
+  const q = qs[examState.idx];
+  examState.answered = false;
+  document.getElementById('exam-body').innerHTML =
+    '<p class="muted" style="font-size:.85rem;margin:0">Pregunta ' + (examState.idx + 1) + ' de ' + qs.length + ' · Aciertos: ' + examState.score + '</p>' +
+    '<h3 style="font-size:1.05rem;font-weight:700;margin:.5rem 0">' + q.q + '</h3>' +
+    '<div id="exam-options">' + q.o.map((opt, i) =>
+      '<button class="opt-btn" onclick="answerExam(' + i + ')">' + opt + '</button>').join('') + '</div>' +
+    '<div id="exam-feedback" style="margin-top:.75rem"></div>';
+}
+function answerExam(i) {
+  if (examState.answered) return;
+  examState.answered = true;
+  const qs = EXAMS[examState.mid];
+  const q = qs[examState.idx];
+  const btns = document.querySelectorAll('#exam-options .opt-btn');
+  btns.forEach((b, j) => {
+    b.disabled = true;
+    if (j === q.a) b.classList.add('correct');
+    else if (j === i) b.classList.add('wrong');
+    else b.classList.add('dim');
+  });
+  const ok = i === q.a;
+  if (ok) examState.score += 1;
+  document.getElementById('exam-feedback').innerHTML =
+    '<p style="font-weight:700;color:' + (ok ? '#059669' : '#dc2626') + '">' + (ok ? '✓ Correcto' : '✗ Incorrecto') + '</p>' +
+    '<p style="font-size:.9rem">' + q.e + '</p>' +
+    '<button class="btn btn-primary" onclick="nextExamQuestion()">' + (examState.idx + 1 < qs.length ? 'Siguiente pregunta →' : 'Ver resultado') + '</button>';
+}
+function nextExamQuestion() {
+  const qs = EXAMS[examState.mid];
+  if (examState.idx + 1 < qs.length) {
+    examState.idx += 1;
+    renderExamQuestion();
+  } else finishExam();
+}
+function finishExam() {
+  const mid = examState.mid, score = examState.score, total = EXAMS[mid].length;
+  const passed = score >= Math.ceil(total * 0.6);
+  store.exams[mid] = { score, total, passed, date: todayStr() };
+  saveStore();
+  const m = moduleById(mid);
+  document.getElementById('exam-body').innerHTML =
+    '<div style="text-align:center;padding:1rem 0">' +
+      '<div style="font-size:2.5rem">' + (passed ? '🎉' : '📚') + '</div>' +
+      '<h3 style="font-size:1.25rem;font-weight:700">Resultado: ' + score + ' de ' + total + ' (' + Math.round(score / total * 100) + '%)</h3>' +
+      '<p>' + (passed ? '¡Examen aprobado! Ya dominas el módulo ' + m.num + ' · ' + m.title + '.' : 'No llegaste al 60%. Repasa el módulo e inténtalo de nuevo: el examen se puede repetir.') + '</p>' +
+      '<div style="display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap">' +
+        '<button class="btn btn-primary" onclick="startExam(\'' + mid + '\')">Repetir examen</button>' +
+        '<button class="btn" onclick="showHome()">Volver a la ruta</button>' +
+      '</div>' +
+    '</div>';
+  renderNav(); renderHome();
+}
+
+/* ================= Identidad del estudiante ================= */
+function openStudentModal() {
+  document.getElementById('student-name').value = store.student.name || '';
+  document.getElementById('student-code').value = store.student.code || '';
+  document.getElementById('student-modal').classList.remove('view-hidden');
+}
+function closeStudentModal(dismissed) {
+  document.getElementById('student-modal').classList.add('view-hidden');
+  if (dismissed) { store.studentDismissed = true; saveStore(); }
+}
+function saveStudent() {
+  const name = document.getElementById('student-name').value.trim();
+  const code = document.getElementById('student-code').value.trim();
+  store.student = { name, code };
+  store.studentDismissed = false;
+  saveStore();
+  try {
+    localStorage.setItem(LEGACY_NAME_KEY, name);
+    localStorage.setItem(LEGACY_CODE_KEY, code);
+  } catch (e) {}
+  closeStudentModal(false);
+  renderHeader();
+  showToast(name ? 'Guardado: ' + name : 'Perfil guardado');
+}
+
+/* ================= Panel del profesor ================= */
+function openTeacherPanel() {
+  document.getElementById('group-code').value = store.group || '';
+  renderTeacherTable();
+  document.getElementById('teacher-modal').classList.remove('view-hidden');
+}
+function closeTeacherPanel() { document.getElementById('teacher-modal').classList.add('view-hidden'); }
+function saveGroupCode(v) { store.group = v.trim(); saveStore(); }
+function renderTeacherTable() {
+  const rows = MODULES.map(m => {
+    const acts = ACTIVITIES.filter(a => a.module === m.id);
+    const done = acts.filter(a => store.done[a.id]).length;
+    const ex = store.exams[m.id];
+    const exTxt = ex ? (ex.passed ? '✅ ' + ex.score + '/' + ex.total : ex.score + '/' + ex.total + ' (no aprobado)') : '—';
+    return '<tr><td>' + m.num + ' · ' + m.title + '</td><td>' + done + ' / ' + acts.length + '</td><td>' + exTxt + '</td></tr>';
+  }).join('');
+  const totalDone = Object.keys(store.done).length;
+  document.getElementById('teacher-table').innerHTML =
+    '<table class="data"><thead><tr><th>Módulo</th><th>Actividades</th><th>Examen</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+    '<p class="muted" style="font-size:.85rem;margin-top:.5rem">Total: ' + totalDone + ' de ' + ACTIVITIES.length + ' actividades completadas · ' + points() + ' puntos · Racha: ' + store.streak.count + ' día(s).' +
+    (store.student.name ? ' Estudiante: ' + store.student.name + (store.student.code ? ' (' + store.student.code + ')' : '') + '.' : '') +
+    (store.group ? ' Grupo: ' + store.group + '.' : '') + '</p>';
+}
+function exportCSV() {
+  const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const lines = [['Actividad', 'Módulo', 'Tipo', 'Estado', 'Fecha'].map(esc).join(',')];
+  ACTIVITIES.forEach(a => {
+    const estado = store.done[a.id] ? 'Completada' : (store.visited[a.id] ? 'Visitada' : 'Pendiente');
+    const fecha = store.done[a.id] || store.visited[a.id] || '';
+    lines.push([a.title, moduleById(a.module).title, a.type, estado, fecha].map(esc).join(','));
+  });
+  EXAM_MODULES.forEach(mid => {
+    const ex = store.exams[mid];
+    const m = moduleById(mid);
+    lines.push(['Examen del módulo ' + m.num, m.title, 'Examen', ex ? (ex.passed ? 'Aprobado' : 'Intentado') : 'Pendiente', ex ? ex.date : ''].map(esc).join(','));
+  });
+  const blob = new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'avance-quimica-general.csv';
+  document.body.appendChild(link); link.click(); document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast('CSV descargado');
+}
+function copyGroupLink() {
+  const code = (document.getElementById('group-code').value || '').trim();
+  if (!code) { showToast('Escribe primero un código de grupo'); return; }
+  store.group = code; saveStore();
+  copyText(location.origin + location.pathname + '?grupo=' + encodeURIComponent(code), 'Enlace con el grupo copiado');
+}
+
+/* ================= Menú móvil ================= */
+function closeSidebarMobile() {
+  document.getElementById('sidebar').classList.remove('open');
+}
 document.getElementById('menu-btn').addEventListener('click', () => {
-  const sb = document.getElementById('sidebar');
-  sb.classList.toggle('hidden');
-  sb.classList.toggle('block');
-  sb.classList.toggle('fixed');
-  sb.classList.toggle('inset-y-0');
-  sb.classList.toggle('left-0');
-  sb.classList.toggle('z-30');
-  sb.classList.toggle('w-72');
-  sb.classList.toggle('shadow-xl');
+  document.getElementById('sidebar').classList.toggle('open');
 });
 
+/* ================= Inicio ================= */
+applyTheme();
 renderNav();
 renderHome();
+
+// Si la URL trae ?grupo=, se guarda para el panel del profesor.
+const params = new URLSearchParams(location.search);
+if (params.get('grupo')) { store.group = params.get('grupo'); saveStore(); }
+
+// Comprobar si las actividades nuevas ya existen (las crea otro agente).
+(function checkNewActivities() {
+  ['ph', 'equilibrio'].forEach(id => {
+    const a = activityById(id);
+    fetch(a.path, { method: 'HEAD' }).then(r => {
+      availability[id] = r.ok;
+      renderNav(); renderHome();
+    }).catch(() => { availability[id] = null; });
+  });
+})();
+
+// Enlace directo: ?actividad=<id> abre esa actividad al cargar.
+const startActivity = params.get('actividad');
+if (startActivity && activityById(startActivity)) openActivity(startActivity);
+
+// Modal de identidad en la primera visita (si no hay nombre guardado).
+if (!store.student.name && !store.studentDismissed) openStudentModal();
 </script>
 </body>
 </html>

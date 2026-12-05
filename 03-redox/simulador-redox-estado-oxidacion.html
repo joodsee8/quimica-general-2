@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Simulador Redox - Método del Estado de Oxidación</title>
   <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="../assets/vendor/tailwind-cdn.js"></script>
   <!-- React & ReactDOM CDN -->
-  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
-  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="../assets/vendor/react.production.min.js" crossorigin></script>
+  <script src="../assets/vendor/react-dom.production.min.js" crossorigin></script>
   <!-- Babel Standalone -->
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="../assets/vendor/babel.min.js"></script>
   <!-- FontAwesome Icons -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="../assets/vendor/fontawesome/css/all.min.css">
   <!-- Canvas Confetti for victory effect -->
-  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <script src="../assets/vendor/confetti.browser.min.js"></script>
   
   <script>
     tailwind.config = {
@@ -56,7 +56,7 @@
   </script>
   
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fira+Code:wght@500;600&display=swap');
+    @import url('../assets/vendor/fonts/fonts.css');
     body {
       font-family: 'Plus Jakarta Sans', sans-serif;
       background-color: #0f172a;
@@ -89,7 +89,10 @@
     ::-webkit-scrollbar-thumb:hover {
       background: #475569;
     }
-  </style>
+  
+        /* iPhone: objetivo táctil mínimo ~44px en botones secundarios de navegación */
+        @media (pointer:coarse){ button.px-4.py-2 { min-height: 44px; } }
+</style>
 </head>
 <body class="min-h-screen pb-12">
   <div id="root"></div>

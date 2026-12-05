@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de Equilibrio Químico — Química General II</title>
+<!-- Tailwind local (sin conexión a CDN). Si no carga, el <style> de abajo mantiene la página usable. -->
+<script src="../assets/vendor/tailwind-cdn.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; margin: 0; background: #f1f5f9; color: #1e293b; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 12px 14px 40px; }
+  header.hero { background: #4338ca; color: #fff; border-radius: 14px; padding: 18px 20px; margin-bottom: 14px; }
+  header.hero h1 { margin: 0 0 4px; font-size: 1.45rem; line-height: 1.2; }
+  header.hero p { margin: 0; color: #e0e7ff; font-size: .95rem; }
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .card h2 { margin: 0 0 10px; font-size: 1.15rem; }
+  .card h3 { margin: 14px 0 6px; font-size: 1rem; }
+  .muted { color: #64748b; font-size: .92rem; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 18px; border-radius: 12px; border: 2px solid #cbd5e1; background: #fff; color: #1e293b; font-size: 1rem; font-weight: 600; cursor: pointer; }
+  .btn:active { transform: scale(.98); }
+  .btn-primary { background: #4338ca; border-color: #4338ca; color: #fff; }
+  .btn-good { background: #15803d; border-color: #15803d; color: #fff; }
+  .btn-ghost { background: #f8fafc; }
+  .btn.active, .choice.active { background: #4338ca; border-color: #4338ca; color: #fff; }
+  .choice { display: block; width: 100%; text-align: left; min-height: 56px; padding: 10px 14px; border-radius: 12px; border: 2px solid #cbd5e1; background: #fff; font-size: 1rem; cursor: pointer; }
+  .choice small { display: block; font-weight: 400; color: #64748b; }
+  .choice.active small { color: #e0e7ff; }
+  input[type="number"] { width: 100%; min-height: 48px; padding: 10px 12px; font-size: 1.05rem; border: 2px solid #cbd5e1; border-radius: 12px; }
+  .formula { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px; font-size: 1.05rem; margin: 8px 0; text-align: center; }
+  .steps { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 16px; }
+  .steps li { margin-bottom: 8px; line-height: 1.5; }
+  .result-box { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 12px; padding: 12px; text-align: center; margin-top: 10px; }
+  .result-box .lbl { font-size: .85rem; color: #475569; }
+  .result-box .val { font-size: 1.5rem; font-weight: 800; }
+  .arrow { font-size: 2rem; }
+  .feedback { border-radius: 12px; padding: 12px; margin-top: 12px; font-size: 1rem; }
+  .feedback.good { background: #dcfce7; border: 1px solid #86efac; color: #14532d; }
+  .feedback.bad { background: #fee2e2; border: 1px solid #fca5a5; color: #7f1d1d; }
+  .feedback.info { background: #eef2ff; border: 1px solid #c7d2fe; color: #1e1b4b; }
+  .score { display: flex; gap: 10px; flex-wrap: wrap; }
+  .score span { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 999px; padding: 6px 14px; font-weight: 700; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .tabs .btn { flex: 1; min-width: 120px; }
+  table.ice { width: 100%; border-collapse: collapse; font-size: .98rem; margin-top: 8px; }
+  table.ice th, table.ice td { padding: 8px 6px; border: 1px solid #e2e8f0; text-align: center; }
+  table.ice th { background: #eef2ff; }
+  table.ice td:first-child { font-weight: 700; text-align: left; }
+  .note { border-left: 4px solid #f59e0b; background: #fffbeb; padding: 10px 12px; border-radius: 0 10px 10px 0; margin-top: 10px; font-size: .95rem; }
+  .hidden { display: none; }
+  .dir-btns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+  @media (max-width: 640px) { .dir-btns { grid-template-columns: 1fr; } }
+  .scenario { display: block; width: 100%; text-align: left; min-height: 52px; padding: 10px 14px; margin-bottom: 8px; border-radius: 12px; border: 2px solid #cbd5e1; background: #fff; font-size: 1rem; cursor: pointer; }
+  .scenario.active { background: #4338ca; border-color: #4338ca; color: #fff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <h1>⚖️ Simulador de Equilibrio Químico</h1>
+    <p>Química General II · CUCEI — Q vs K · Tabla ICE · Principio de Le Châtelier</p>
+  </header>
+
+  <div class="card">
+    <h2>Reacción de trabajo</h2>
+    <div class="grid2">
+      <button class="choice active" id="rxn-ammonia" onclick="setReaction('ammonia')">N₂ + 3H₂ ⇌ 2NH₃ <small>Síntesis del amoníaco · ΔH &lt; 0 (exotérmica)</small></button>
+      <button class="choice" id="rxn-generic" onclick="setReaction('generic')">A + B ⇌ C <small>Reacción genérica · K editable</small></button>
+    </div>
+    <p class="muted" id="rxn-note">Kc = 0.5 es un valor de ejemplo a una temperatura dada: el valor real de K depende de la temperatura.</p>
+  </div>
+
+  <div class="tabs">
+    <button class="btn btn-primary" id="tab-q-btn" onclick="showTab('q')">📊 Q vs K</button>
+    <button class="btn btn-ghost" id="tab-ice-btn" onclick="showTab('ice')">🧊 Tabla ICE</button>
+    <button class="btn btn-ghost" id="tab-lc-btn" onclick="showTab('lc')">🔀 Le Châtelier</button>
+    <button class="btn btn-ghost" id="tab-ex-btn" onclick="showTab('ex')">✏️ Ejercicios</button>
+  </div>
+
+  <!-- ============ Q vs K ============ -->
+  <section id="tab-q">
+    <div class="card">
+      <h2>1 · Concentraciones iniciales (M) y constante K</h2>
+      <div id="q-inputs-ammonia">
+        <div class="grid2" style="grid-template-columns: repeat(3, 1fr);">
+          <div><label class="muted">[N₂]₀</label><input type="number" id="q-n2" value="1.00" min="0" step="0.01" inputmode="decimal" oninput="calcQ()"></div>
+          <div><label class="muted">[H₂]₀</label><input type="number" id="q-h2" value="1.00" min="0" step="0.01" inputmode="decimal" oninput="calcQ()"></div>
+          <div><label class="muted">[NH₃]₀</label><input type="number" id="q-nh3" value="0.50" min="0" step="0.01" inputmode="decimal" oninput="calcQ()"></div>
+        </div>
+      </div>
+      <div id="q-inputs-generic" class="hidden">
+        <div class="grid2" style="grid-template-columns: repeat(3, 1fr);">
+          <div><label class="muted">[A]₀</label><input type="number" id="q-a" value="0.50" min="0" step="0.01" inputmode="decimal" oninput="calcQ()"></div>
+          <div><label class="muted">[B]₀</label><input type="number" id="q-b" value="0.50" min="0" step="0.01" inputmode="decimal" oninput="calcQ()"></div>
+          <div><label class="muted">[C]₀</label><input type="number" id="q-c" value="0.25" min="0" step="0.01" inputmode="decimal" oninput="calcQ()"></div>
+        </div>
+      </div>
+      <div style="margin-top:10px;">
+        <label class="muted">Constante de equilibrio K</label>
+        <input type="number" id="q-k" value="0.5" min="0.0001" step="0.01" inputmode="decimal" oninput="calcQ()">
+      </div>
+      <div class="formula" id="q-formula"></div>
+      <div class="result-box">
+        <div class="lbl">Cociente de reacción</div>
+        <div class="val" id="q-value">—</div>
+        <div class="arrow" id="q-arrow">⇌</div>
+        <div id="q-verdict" style="font-weight:700;"></div>
+        <p class="muted" id="q-explain" style="margin:8px 0 0;"></p>
+      </div>
+      <div class="note">Recuerda: Q tiene la misma forma que K, pero con las concentraciones <b>actuales</b> (no las de equilibrio). Los coeficientes estequiométricos van como exponentes.</div>
+    </div>
+  </section>
+
+  <!-- ============ ICE ============ -->
+  <section id="tab-ice" class="hidden">
+    <div class="card">
+      <h2>🧊 Tabla ICE guiada</h2>
+      <p class="muted">Escribe las concentraciones iniciales y K. El simulador encuentra el avance ξ que cumple Q = K y construye la tabla Inicial – Cambio – Equilibrio.</p>
+      <div id="ice-inputs-ammonia">
+        <div class="grid2" style="grid-template-columns: repeat(3, 1fr);">
+          <div><label class="muted">[N₂]₀</label><input type="number" id="ice-n2" value="1.00" min="0" step="0.01" inputmode="decimal"></div>
+          <div><label class="muted">[H₂]₀</label><input type="number" id="ice-h2" value="3.00" min="0" step="0.01" inputmode="decimal"></div>
+          <div><label class="muted">[NH₃]₀</label><input type="number" id="ice-nh3" value="0" min="0" step="0.01" inputmode="decimal"></div>
+        </div>
+      </div>
+      <div id="ice-inputs-generic" class="hidden">
+        <div class="grid2" style="grid-template-columns: repeat(3, 1fr);">
+          <div><label class="muted">[A]₀</label><input type="number" id="ice-a" value="0.50" min="0" step="0.01" inputmode="decimal"></div>
+          <div><label class="muted">[B]₀</label><input type="number" id="ice-b" value="0.50" min="0" step="0.01" inputmode="decimal"></div>
+          <div><label class="muted">[C]₀</label><input type="number" id="ice-c" value="0" min="0" step="0.01" inputmode="decimal"></div>
+        </div>
+      </div>
+      <div style="margin-top:10px;">
+        <label class="muted">Constante de equilibrio K</label>
+        <input type="number" id="ice-k" value="0.5" min="0.0001" step="0.01" inputmode="decimal">
+      </div>
+      <div style="margin-top:12px;"><button class="btn btn-primary" style="width:100%;" onclick="solveICE()">🧮 Resolver la tabla ICE</button></div>
+      <div id="ice-result"></div>
+    </div>
+  </section>
+
+  <!-- ============ LE CHÂTELIER ============ -->
+  <section id="tab-lc" class="hidden">
+    <div class="card">
+      <h2>🔀 Le Châtelier — N₂ + 3H₂ ⇌ 2NH₃ (ΔH &lt; 0)</h2>
+      <p class="muted">El sistema está en equilibrio. Elige un cambio y predice hacia dónde se desplaza.</p>
+      <div class="score" style="margin-bottom:12px;">
+        <span>✅ Aciertos: <b id="lc-good">0</b></span>
+        <span>🎯 Intentos: <b id="lc-tries">0</b></span>
+      </div>
+      <div id="lc-scenarios"></div>
+      <div id="lc-question" class="hidden">
+        <p style="font-weight:700;" id="lc-text"></p>
+        <div class="dir-btns">
+          <button class="btn" onclick="answerLC('right')">→ Derecha</button>
+          <button class="btn" onclick="answerLC('left')">← Izquierda</button>
+          <button class="btn" onclick="answerLC('none')">Sin cambio</button>
+        </div>
+        <div id="lc-feedback"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ EJERCICIOS ============ -->
+  <section id="tab-ex" class="hidden">
+    <div class="card">
+      <h2>✏️ ¿Hacia dónde se desplaza?</h2>
+      <div class="score">
+        <span>✅ Aciertos: <b id="ex-good">0</b></span>
+        <span>🎯 Intentos: <b id="ex-tries">0</b></span>
+        <span>🔥 Racha: <b id="ex-streak">0</b></span>
+      </div>
+      <p class="muted" style="margin-top:12px;">Te doy una reacción, K y concentraciones iniciales. Predice el sentido del desplazamiento.</p>
+      <div class="formula" id="ex-problem">Pulsa «Nuevo ejercicio» para empezar.</div>
+      <div class="dir-btns" id="ex-dir-btns" style="display:none;">
+        <button class="btn" onclick="answerEx('right')">→ Derecha</button>
+        <button class="btn" onclick="answerEx('left')">← Izquierda</button>
+        <button class="btn" onclick="answerEx('none')">En equilibrio</button>
+      </div>
+      <div id="ex-feedback"></div>
+      <div style="margin-top:12px; display:flex; gap:8px;">
+        <button class="btn btn-primary" style="flex:1;" onclick="newExercise()">🔀 Nuevo ejercicio</button>
+        <button class="btn btn-ghost" onclick="resetExScore()">↺ Reiniciar puntaje</button>
+      </div>
+    </div>
+  </section>
+
+  <p class="muted" style="text-align:center;">Hecho para Química General II · CUCEI · Q y K usan los coeficientes estequiométricos como exponentes.</p>
+</div>
+
+<script>
+var reaction = 'ammonia';
+
+function fmtSci(x) {
+  if (x === 0) return '0';
+  if (!isFinite(x)) return '∞';
+  var e = Math.floor(Math.log10(x));
+  var m = x / Math.pow(10, e);
+  if (e >= -2 && e <= 2) return x.toPrecision(3);
+  return m.toFixed(2) + ' × 10<sup>' + e + '</sup>';
+}
+function fmt(x, d) {
+  if (!isFinite(x)) return '∞';
+  return x.toFixed(d === undefined ? 3 : d);
+}
+function num(id, def) {
+  var v = parseFloat(document.getElementById(id).value);
+  return isNaN(v) ? def : Math.max(0, v);
+}
+
+/* ---- Datos de cada reacción ---- */
+function species(rxn) {
+  if (rxn === 'ammonia') return [
+    { name: 'N₂', nu: -1 }, { name: 'H₂', nu: -3 }, { name: 'NH₃', nu: 2 }
+  ];
+  return [
+    { name: 'A', nu: -1 }, { name: 'B', nu: -1 }, { name: 'C', nu: 1 }
+  ];
+}
+function qFormulaText(rxn) {
+  return rxn === 'ammonia'
+    ? 'Q = [NH₃]² / ([N₂] · [H₂]³)'
+    : 'Q = [C] / ([A] · [B])';
+}
+function qOf(rxn, c) {
+  if (rxn === 'ammonia') {
+    var n = c[0], h = c[1], a = c[2];
+    if (n <= 0 || h <= 0) return a > 0 ? Infinity : NaN;
+    return (a * a) / (n * h * h * h);
+  }
+  var A = c[0], B = c[1], Cc = c[2];
+  if (A <= 0 || B <= 0) return Cc > 0 ? Infinity : NaN;
+  return Cc / (A * B);
+}
+function qSubstitution(rxn, c) {
+  if (rxn === 'ammonia') {
+    return 'Q = (' + fmt(c[2]) + ')² / ((' + fmt(c[0]) + ') · (' + fmt(c[1]) + ')³)';
+  }
+  return 'Q = (' + fmt(c[2]) + ') / ((' + fmt(c[0]) + ') · (' + fmt(c[1]) + '))';
+}
+function concAt(rxn, init, xi) {
+  return init.map(function (c, i) { return c + species(rxn)[i].nu * xi; });
+}
+/* Resuelve Q(ξ) = K por bisección. Q(ξ) crece con ξ en ambas reacciones,
+   así que la bisección converge siempre que el equilibrio sea alcanzable. */
+function solveXi(rxn, init, K) {
+  var sp = species(rxn);
+  var xiMin = Infinity, xiMax = Infinity;
+  sp.forEach(function (s, i) {
+    if (s.nu > 0) xiMin = Math.min(xiMin, init[i] / s.nu);
+    else xiMax = Math.min(xiMax, init[i] / (-s.nu));
+  });
+  xiMin = -xiMin;
+  var q0 = qOf(rxn, init);
+  if (isNaN(q0)) return { xi: 0, q0: q0, ok: false, note: 'No hay especies: Q no está definido (0/0).' };
+  if (q0 === Infinity) {
+    if (xiMin >= 0) return { xi: 0, q0: q0, ok: false, note: 'Q es infinito y no hay producto que consumir.' };
+  } else if (Math.abs(q0 - K) <= 1e-9 * Math.max(1, K)) {
+    return { xi: 0, q0: q0, ok: true };
+  }
+  var lo, hi;
+  if (q0 < K) { lo = 0; hi = xiMax; if (hi <= 0) return { xi: 0, q0: q0, ok: false, note: 'No queda reactivo para avanzar hacia el equilibrio.' }; }
+  else { lo = xiMin; hi = 0; if (lo >= 0) return { xi: 0, q0: q0, ok: false, note: 'No queda producto para retroceder hacia el equilibrio.' }; }
+  for (var i = 0; i < 200; i++) {
+    var mid = (lo + hi) / 2;
+    var q = qOf(rxn, concAt(rxn, init, mid));
+    if (q < K) lo = mid; else hi = mid;
+  }
+  return { xi: (lo + hi) / 2, q0: q0, ok: true };
+}
+function directionOf(q, K) {
+  if (isNaN(q)) return 'none';
+  if (q === Infinity) return 'left';
+  if (Math.abs(q - K) <= 1e-9 * Math.max(1, K)) return 'none';
+  return q < K ? 'right' : 'left';
+}
+var DIR_TEXT = {
+  right: '→ Se desplaza a la derecha (hacia los productos)',
+  left: '← Se desplaza a la izquierda (hacia los reactivos)',
+  none: '⇌ Ya está en equilibrio (sin desplazamiento neto)'
+};
+
+function setReaction(r) {
+  reaction = r;
+  document.getElementById('rxn-ammonia').classList.toggle('active', r === 'ammonia');
+  document.getElementById('rxn-generic').classList.toggle('active', r === 'generic');
+  document.getElementById('q-inputs-ammonia').classList.toggle('hidden', r !== 'ammonia');
+  document.getElementById('q-inputs-generic').classList.toggle('hidden', r !== 'generic');
+  document.getElementById('ice-inputs-ammonia').classList.toggle('hidden', r !== 'ammonia');
+  document.getElementById('ice-inputs-generic').classList.toggle('hidden', r !== 'generic');
+  document.getElementById('q-k').value = r === 'ammonia' ? '0.5' : '4';
+  document.getElementById('ice-k').value = r === 'ammonia' ? '0.5' : '4';
+  document.getElementById('rxn-note').textContent = r === 'ammonia'
+    ? 'Kc = 0.5 es un valor de ejemplo a una temperatura dada: el valor real de K depende de la temperatura.'
+    : 'Reacción genérica A + B ⇌ C. Escribe cualquier K mayor que cero.';
+  calcQ();
+}
+
+function showTab(t) {
+  ['q', 'ice', 'lc', 'ex'].forEach(function (k) {
+    document.getElementById('tab-' + k).classList.toggle('hidden', k !== t);
+    document.getElementById('tab-' + k + '-btn').className = 'btn ' + (k === t ? 'btn-primary' : 'btn-ghost');
+  });
+}
+
+/* ---- Q vs K ---- */
+function qInputs() {
+  if (reaction === 'ammonia') return [num('q-n2', 0), num('q-h2', 0), num('q-nh3', 0)];
+  return [num('q-a', 0), num('q-b', 0), num('q-c', 0)];
+}
+function calcQ() {
+  var c = qInputs();
+  var K = parseFloat(document.getElementById('q-k').value);
+  if (isNaN(K) || K <= 0) {
+    document.getElementById('q-value').textContent = 'K debe ser mayor que 0';
+    document.getElementById('q-verdict').textContent = '';
+    document.getElementById('q-explain').textContent = '';
+    document.getElementById('q-formula').textContent = qFormulaText(reaction);
+    return;
+  }
+  var q = qOf(reaction, c);
+  document.getElementById('q-formula').innerHTML = qFormulaText(reaction) + '<br>' + qSubstitution(reaction, c) + ' = <b>' + fmtSci(q) + '</b> &nbsp;·&nbsp; K = <b>' + fmtSci(K) + '</b>';
+  var dir = directionOf(q, K);
+  document.getElementById('q-value').innerHTML = 'Q = ' + fmtSci(q) + ' &nbsp;·&nbsp; K = ' + fmtSci(K);
+  document.getElementById('q-arrow').textContent = dir === 'right' ? '→' : dir === 'left' ? '←' : '⇌';
+  document.getElementById('q-verdict').textContent = DIR_TEXT[dir];
+  var ex;
+  if (isNaN(q)) ex = 'No hay concentraciones: Q no se puede calcular.';
+  else if (dir === 'right') ex = 'Como Q < K, el sistema no tiene suficientes productos: la reacción neta avanza hacia la derecha hasta que Q = K.';
+  else if (dir === 'left') ex = 'Como Q > K, hay exceso de productos: la reacción neta retrocede hacia la izquierda hasta que Q = K.';
+  else ex = 'Como Q = K, las velocidades directa e inversa son iguales: el sistema está en equilibrio.';
+  document.getElementById('q-explain').textContent = ex;
+}
+
+/* ---- Tabla ICE ---- */
+function iceInputs() {
+  if (reaction === 'ammonia') return [num('ice-n2', 0), num('ice-h2', 0), num('ice-nh3', 0)];
+  return [num('ice-a', 0), num('ice-b', 0), num('ice-c', 0)];
+}
+function solveICE() {
+  var init = iceInputs();
+  var K = parseFloat(document.getElementById('ice-k').value);
+  var out = document.getElementById('ice-result');
+  if (isNaN(K) || K <= 0) { out.innerHTML = '<div class="feedback bad">K debe ser mayor que 0.</div>'; return; }
+  var sol = solveXi(reaction, init, K);
+  if (!sol.ok) { out.innerHTML = '<div class="feedback bad">' + sol.note + '</div>'; return; }
+  var sp = species(reaction);
+  var xi = sol.xi;
+  var eq = concAt(reaction, init, xi);
+  var qeq = qOf(reaction, eq);
+  var rows = sp.map(function (s, i) {
+    var cambio = s.nu * xi;
+    var sign = cambio > 0 ? '+' : '';
+    return '<tr><td>' + s.name + '</td><td>' + fmt(init[i]) + '</td><td>' + sign + fmt(cambio) + '</td><td><b>' + fmt(eq[i]) + '</b></td></tr>';
+  }).join('');
+  var dir = xi > 1e-9 ? 'hacia la derecha (ξ &gt; 0)' : xi < -1e-9 ? 'hacia la izquierda (ξ &lt; 0)' : 'no se desplaza (ya estaba en equilibrio)';
+  out.innerHTML =
+    '<div class="result-box"><div class="lbl">Avance en el equilibrio</div><div class="val">ξ = ' + fmt(xi, 4) + ' M</div>' +
+    '<p class="muted">El sistema se desplaza ' + dir + ' hasta que Q = K.</p></div>' +
+    '<table class="ice"><tr><th>Especie</th><th>Inicial (M)</th><th>Cambio</th><th>Equilibrio (M)</th></tr>' + rows + '</table>' +
+    '<ol class="steps" style="margin-top:12px;">' +
+    '<li><b>Paso 1.</b> Q inicial = ' + fmtSci(sol.q0) + ' y K = ' + fmtSci(K) + ': ' + (sol.q0 < K ? 'Q &lt; K, el equilibrio está a la derecha.' : sol.q0 > K ? 'Q &gt; K, el equilibrio está a la izquierda.' : 'Q = K, ya está en equilibrio.') + '</li>' +
+    '<li><b>Paso 2.</b> Se plantea la tabla ICE con el avance ξ: cada especie cambia según su coeficiente (' + sp.map(function (s) { return s.name + ': ' + (s.nu > 0 ? '+' : '') + s.nu + 'ξ'; }).join(', ') + ').</li>' +
+    '<li><b>Paso 3.</b> Se resuelve Q(ξ) = K. Aquí ξ = ' + fmt(xi, 4) + ' M.</li>' +
+    '<li><b>Paso 4.</b> Comprobación: Q en el equilibrio = ' + fmtSci(qeq) + ' ≈ K = ' + fmtSci(K) + ' ✓</li>' +
+    '</ol>';
+}
+
+/* ---- Le Châtelier ---- */
+var LC = [
+  { id: 'add-n2', text: 'Se agrega más N₂ al recipiente.', answer: 'right', why: 'Aumenta [N₂]: el denominador de Q crece, Q disminuye y queda Q < K. El sistema consume el N₂ agregado desplazándose a la derecha.' },
+  { id: 'rem-nh3', text: 'Se retira NH₃ del recipiente.', answer: 'right', why: 'Disminuye [NH₃]: el numerador de Q baja, Q < K. El sistema produce más NH₃ desplazándose a la derecha.' },
+  { id: 'add-nh3', text: 'Se agrega más NH₃ al recipiente.', answer: 'left', why: 'Aumenta [NH₃]: el numerador de Q crece, Q > K. El sistema consume el NH₃ agregado desplazándose a la izquierda.' },
+  { id: 'p-up', text: 'Se aumenta la presión (se reduce el volumen).', answer: 'right', why: 'Hay 4 moles de gas a la izquierda y 2 a la derecha. Al aumentar la presión, el equilibrio se desplaza hacia donde hay menos moles: a la derecha.' },
+  { id: 'p-down', text: 'Se disminuye la presión (se aumenta el volumen).', answer: 'left', why: 'Al disminuir la presión, el equilibrio se desplaza hacia donde hay más moles de gas (4 moles): a la izquierda.' },
+  { id: 't-up', text: 'Se aumenta la temperatura (reacción exotérmica, ΔH < 0).', answer: 'left', why: 'La reacción directa libera calor. Al subir T, el sistema “absorbe” calor favoreciendo la reacción endotérmica, que es la inversa: a la izquierda.' },
+  { id: 't-down', text: 'Se disminuye la temperatura (reacción exotérmica, ΔH < 0).', answer: 'right', why: 'Al bajar T, el sistema produce calor favoreciendo la reacción exotérmica, que es la directa: a la derecha.' },
+  { id: 'cat', text: 'Se agrega un catalizador.', answer: 'none', why: 'El catalizador acelera la reacción directa y la inversa por igual: se llega más rápido al equilibrio, pero no lo desplaza.' }
+];
+var lcCurrent = null, lcGood = 0, lcTries = 0;
+
+function renderLC() {
+  document.getElementById('lc-scenarios').innerHTML = LC.map(function (s) {
+    return '<button class="scenario" id="lc-' + s.id + '" onclick="pickLC(\'' + s.id + '\')">' + s.text + '</button>';
+  }).join('');
+}
+function pickLC(id) {
+  lcCurrent = LC.find(function (s) { return s.id === id; });
+  LC.forEach(function (s) { document.getElementById('lc-' + s.id).classList.toggle('active', s.id === id); });
+  document.getElementById('lc-text').textContent = 'Cambio: ' + lcCurrent.text + ' ¿Hacia dónde se desplaza el equilibrio?';
+  document.getElementById('lc-question').classList.remove('hidden');
+  document.getElementById('lc-feedback').innerHTML = '';
+}
+function answerLC(dir) {
+  if (!lcCurrent) return;
+  lcTries++;
+  var ok = dir === lcCurrent.answer;
+  if (ok) lcGood++;
+  document.getElementById('lc-good').textContent = lcGood;
+  document.getElementById('lc-tries').textContent = lcTries;
+  var cls = ok ? 'good' : 'bad';
+  var head = ok ? '<b>¡Correcto!</b> ' : '<b>No es correcto.</b> La respuesta es: ' + DIR_TEXT[lcCurrent.answer] + '. ';
+  document.getElementById('lc-feedback').innerHTML = '<div class="feedback ' + cls + '">' + head + lcCurrent.why + '</div>';
+}
+
+/* ---- Ejercicios ---- */
+var ex = { rxn: 'ammonia', init: [], K: 0, q: 0, dir: 'none', good: 0, tries: 0, streak: 0, active: false };
+
+function randC() { return parseFloat((0.1 + Math.random() * 1.9).toPrecision(2)); }
+function newExercise() {
+  var rxn = Math.random() < 0.5 ? 'ammonia' : 'generic';
+  var K = rxn === 'ammonia'
+    ? parseFloat(Math.pow(10, -1.3 + Math.random() * 2).toPrecision(2))
+    : parseFloat(Math.pow(10, -0.3 + Math.random() * 1.6).toPrecision(2));
+  var init = rxn === 'ammonia'
+    ? [randC(), randC(), Math.random() < 0.5 ? 0 : randC()]
+    : [randC(), randC(), Math.random() < 0.5 ? 0 : randC()];
+  var q = qOf(rxn, init);
+  var dir = directionOf(q, K);
+  ex = { rxn: rxn, init: init, K: K, q: q, dir: dir, good: ex.good, tries: ex.tries, streak: ex.streak, active: true };
+  var names = rxn === 'ammonia' ? ['N₂', 'H₂', 'NH₃'] : ['A', 'B', 'C'];
+  var rxnText = rxn === 'ammonia' ? 'N₂ + 3H₂ ⇌ 2NH₃' : 'A + B ⇌ C';
+  document.getElementById('ex-problem').innerHTML = 'Reacción: <b>' + rxnText + '</b> · K = <b>' + fmtSci(K) + '</b><br>' +
+    'Concentraciones iniciales: ' + names.map(function (n, i) { return '[' + n + ']₀ = ' + fmt(init[i]) + ' M'; }).join(' · ');
+  document.getElementById('ex-dir-btns').style.display = 'grid';
+  document.getElementById('ex-feedback').innerHTML = '';
+}
+function answerEx(dir) {
+  if (!ex.active) return;
+  ex.tries++;
+  var ok = dir === ex.dir;
+  if (ok) { ex.good++; ex.streak++; } else { ex.streak = 0; }
+  document.getElementById('ex-good').textContent = ex.good;
+  document.getElementById('ex-tries').textContent = ex.tries;
+  document.getElementById('ex-streak').textContent = ex.streak;
+  var cls = ok ? 'good' : 'bad';
+  var head = ok ? '<b>¡Correcto!</b> ' : '<b>No es correcto.</b> ';
+  var html = '<div class="feedback ' + cls + '">' + head + DIR_TEXT[ex.dir] + '.</div>' +
+    '<ol class="steps" style="margin-top:10px;">' +
+    '<li><b>Paso 1.</b> ' + qFormulaText(ex.rxn) + '</li>' +
+    '<li><b>Paso 2.</b> ' + qSubstitution(ex.rxn, ex.init) + ' = <b>' + fmtSci(ex.q) + '</b></li>' +
+    '<li><b>Paso 3.</b> Comparamos: Q = ' + fmtSci(ex.q) + ' y K = ' + fmtSci(ex.K) + ' → ' +
+    (ex.dir === 'right' ? 'Q &lt; K, faltan productos: a la derecha.' : ex.dir === 'left' ? 'Q &gt; K, sobran productos: a la izquierda.' : 'Q = K: en equilibrio.') + '</li>' +
+    '</ol>';
+  document.getElementById('ex-feedback').innerHTML = html;
+  ex.active = false;
+}
+function resetExScore() {
+  ex.good = 0; ex.tries = 0; ex.streak = 0;
+  document.getElementById('ex-good').textContent = '0';
+  document.getElementById('ex-tries').textContent = '0';
+  document.getElementById('ex-streak').textContent = '0';
+  document.getElementById('ex-feedback').innerHTML = '';
+}
+
+renderLC();
+calcQ();
+</script>
+</body>
+</html>

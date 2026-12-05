@@ -6,11 +6,11 @@
     <title>Simulador Didáctico de Propiedades Coligativas</title>
 
     <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="../assets/vendor/tailwind-cdn.js"></script>
     <!-- FontAwesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../assets/vendor/fontawesome/css/all.min.css">
     <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../assets/vendor/fonts/fonts.css">
 
     <!-- MathJax Configuration -->
     <script>
@@ -24,7 +24,7 @@
             }
         };
     </script>
-    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script id="MathJax-script" async src="../assets/vendor/mathjax/tex-mml-chtml.js"></script>
 
     <style>
         body {
@@ -57,7 +57,10 @@
         ::-webkit-scrollbar-thumb:hover {
             background: #475569;
         }
-    </style>
+    
+        /* iPhone: objetivo táctil mínimo ~44px en controles principales */
+        @media (pointer:coarse){ button { min-height: 44px; } }
+</style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between selection:bg-indigo-500 selection:text-white">
 
@@ -856,6 +859,7 @@
             ctx = canvas.getContext('2d');
             resizeCanvas();
             window.addEventListener('resize', resizeCanvas);
+window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 200));
         }
 
         function resizeCanvas() {

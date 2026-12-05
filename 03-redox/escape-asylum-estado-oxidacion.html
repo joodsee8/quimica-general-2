@@ -163,6 +163,7 @@ function resizeCanvas() {
     ctx.imageSmoothingEnabled = false;
 }
 window.addEventListener('resize', resizeCanvas);
+window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 200));
 resizeCanvas();
 
 // ============================================================================

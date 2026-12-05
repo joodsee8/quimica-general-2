@@ -13,7 +13,7 @@
     <title>The Redox Asylum: Escape from the Lab (iOS Edition)</title>
 
     <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="../assets/vendor/tailwind-cdn.js"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -92,7 +92,10 @@
         .animate-flicker {
             animation: flicker 4s infinite;
         }
-    </style>
+    
+        /* iPhone: objetivo táctil mínimo ~44px en controles principales */
+        @media (pointer:coarse){ button.p-1 { min-width: 44px; min-height: 44px; } }
+</style>
 </head>
 <body class="h-full w-full bg-black text-slate-100 flex flex-col justify-between overflow-hidden">
 

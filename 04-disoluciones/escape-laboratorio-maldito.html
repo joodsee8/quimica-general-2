@@ -6,9 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Laboratorio Maldito: Escape Químico</title>
     <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="../assets/vendor/tailwind-cdn.js"></script>
     <!-- Google Fonts for Horror Theme -->
-    <link href="https://fonts.googleapis.com/css2?family=Creepster&family=Special+Elite&family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../assets/vendor/fonts/fonts.css">
     <style>
         .font-creepster { font-family: 'Creepster', cursive; }
         .font-typewriter { font-family: 'Special Elite', monospace; }
@@ -61,7 +61,10 @@
         ::-webkit-scrollbar-track { background: #080808; }
         ::-webkit-scrollbar-thumb { background: #331010; border-radius: 3px; }
         ::-webkit-scrollbar-thumb:hover { background: #991b1b; }
-    </style>
+    
+        /* iPhone: objetivo táctil mínimo ~44px en controles principales */
+        @media (pointer:coarse){ button { min-height: 44px; } button.p-1 { min-width: 44px; } }
+</style>
 </head>
 <body class="h-full w-full flex flex-col justify-between bg-black text-gray-100 safe-pt safe-pb safe-px relative overflow-hidden">
 
@@ -321,6 +324,7 @@
             }
         }
         window.addEventListener('resize', resizeCanvas);
+window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 200));
 
         // Unified Pointer (Touch + Mouse) for iOS and Mac
         function updatePointer(clientX, clientY) {
