@@ -176,6 +176,17 @@
     
         /* iPhone: objetivo táctil mínimo ~44px en controles principales */
         @media (pointer:coarse){ button { min-height: 44px; } button.w-8 { min-width: 44px; } }
+        /* Botones de modo Libre / Reto */
+        .mode-btn {
+            background: rgba(31, 41, 55, 0.9);
+            color: #d1d5db;
+            border: 1px solid #374151;
+        }
+        .mode-btn.active-mode {
+            background: rgba(8, 145, 178, 0.35);
+            color: #67e8f9;
+            border-color: #22d3ee;
+        }
 </style>
 </head>
 <body class="flex flex-col min-h-screen">
@@ -223,6 +234,12 @@
                         <option value="Ne">10. Neón (Ne-20)</option>
                         <option value="Na">11. Sodio (Na-23)</option>
                     </select>
+                </div>
+
+                <!-- Mode Toggle: Libre / Reto -->
+                <div class="flex items-center gap-1 bg-gray-800/90 border border-gray-700 rounded-lg p-0.5">
+                    <button id="btn-mode-libre" class="mode-btn active-mode px-2.5 py-1 rounded-md text-xs font-bold transition">Libre</button>
+                    <button id="btn-mode-reto" class="mode-btn px-2.5 py-1 rounded-md text-xs font-bold transition">🎯 Reto</button>
                 </div>
 
                 <!-- Help Modal Trigger -->
@@ -371,6 +388,27 @@
 
         <!-- 3. INFO PANEL & PERIODIC TABLE DETECTOR -->
         <section class="lg:col-span-3 flex flex-col gap-3">
+            <!-- Modo Reto Panel -->
+            <div id="challenge-panel" class="glass-panel rounded-2xl p-3 sm:p-4 hidden flex-col gap-2.5 border-amber-500/30">
+                <div class="flex justify-between items-center border-b border-gray-800 pb-2">
+                    <h2 class="text-xs sm:text-sm font-bold tracking-wider text-amber-300 uppercase flex items-center gap-2">
+                        <i class="fa-solid fa-bullseye text-amber-400"></i> Modo Reto
+                    </h2>
+                    <span class="text-[10px] sm:text-xs text-gray-400 font-mono">Reto <span id="challenge-round" class="text-amber-300 font-bold">0/10</span></span>
+                </div>
+                <p id="challenge-target" class="text-xs sm:text-sm text-gray-200 leading-relaxed">—</p>
+                <div id="challenge-feedback" class="text-[11px] sm:text-xs leading-relaxed bg-gray-900/60 border border-gray-800 rounded-xl px-3 py-2 text-gray-400">—</div>
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] sm:text-xs text-gray-400">Puntos reto: <strong id="challenge-score" class="text-yellow-300 font-mono">0</strong></span>
+                    <span class="text-[11px] sm:text-xs text-gray-400">🏆 Récord: <strong id="challenge-record" class="text-amber-300 font-mono">0</strong></span>
+                </div>
+                <div class="flex gap-2">
+                    <button id="btn-check-challenge" class="flex-1 px-3 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-extrabold text-xs sm:text-sm transition active:scale-95">✔ Comprobar</button>
+                    <button id="btn-next-challenge" class="hidden flex-1 px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-extrabold text-xs sm:text-sm transition active:scale-95">Siguiente reto →</button>
+                    <button id="btn-new-series" class="hidden flex-1 px-3 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-extrabold text-xs sm:text-sm transition active:scale-95">🔄 Nueva serie</button>
+                </div>
+            </div>
+
             <div id="info-card-panel" class="glass-panel rounded-2xl p-3 sm:p-4 flex flex-col gap-2.5 sm:gap-3 relative overflow-hidden transition-all duration-300">
                 <div class="flex justify-between items-center border-b border-gray-800 pb-2">
                     <h2 class="text-xs sm:text-sm font-bold tracking-wider text-gray-300 uppercase flex items-center gap-2">
@@ -503,6 +541,7 @@
                         <li><strong class="text-white">Remover partículas:</strong> Haz clic o toca directamente sobre cualquier partícula colocada dentro del átomo (núcleo u órbitas) para quitarla.</li>
                         <li><strong class="text-white">Cargar elementos predefinidos:</strong> Usa el menú desplegable superior <em>"Elemento (1-11)"</em> para cargar al instante la configuración atómica neutra de elementos como Hidrógeno, Carbono, Oxígeno o Sodio.</li>
                         <li><strong class="text-white">Vaciar lienzo:</strong> Haz clic en el botón **Vaciar** (ícono de bote de basura) para reiniciar las partículas a cero.</li>
+                        <li><strong class="text-white">Modo Reto:</strong> Pulsa el botón <strong>🎯 Reto</strong> de arriba: te pedirá un elemento (nombre, Z y A) y deberás armarlo; pulsa <strong>Comprobar</strong> para puntuar (+150 a la primera, +100 si fallaste antes) en una serie de 10 retos.</li>
                     </ul>
                 </div>
 
@@ -610,8 +649,19 @@
             lastElementZ: 0,
             draggingType: null,
             dragPointerId: null,
-            hasMovedDuringDrag: false
+            hasMovedDuringDrag: false,
+            // Modo reto
+            mode: 'libre', // 'libre' | 'reto'
+            challenge: null, // { z, n, a, name, symbol }
+            challengeRound: 0,
+            challengeTotal: 10,
+            challengeScore: 0,
+            challengeAttempts: 0,
+            challengeDone: []
         };
+
+        // Contrato qg2-sonido: 'off' silencia todo el audio del juego
+        try { state.soundEnabled = localStorage.getItem('qg2-sonido') !== 'off'; } catch (e) {}
 
         // Web Audio API Synthesizer
         let audioCtx = null;
@@ -717,6 +767,18 @@
                         osc.start(now + idx * 0.07);
                         osc.stop(now + idx * 0.07 + 0.22);
                     });
+                } else if (type === 'error') {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.exponentialRampToValueAtTime(110, now + 0.25);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
                 }
             } catch (err) {
                 // Ignore audio autoplay restrictions
@@ -1108,7 +1170,135 @@
             }
         }
 
+        // ---------- MODO RETO ----------
+        // Neutrones del isótopo más abundante de cada elemento (Z 1-18)
+        const CHALLENGE_NEUTRONS = { 1: 0, 2: 2, 3: 4, 4: 5, 5: 6, 6: 6, 7: 7, 8: 8, 9: 10, 10: 10, 11: 12, 12: 12, 13: 14, 14: 14, 15: 16, 16: 16, 17: 18, 18: 22 };
+
+        // Récords qg2-records: mejor puntaje del Modo Reto (no toca otros juegos)
+        function qg2GetRecordAtomico() {
+            try { return (JSON.parse(localStorage.getItem('qg2-records') || '{}')).atomico || 0; } catch (e) { return 0; }
+        }
+        function qg2SaveRecordAtomico(score) {
+            try {
+                const recs = JSON.parse(localStorage.getItem('qg2-records') || '{}');
+                if (!recs.atomico || score > recs.atomico) {
+                    recs.atomico = score;
+                    localStorage.setItem('qg2-records', JSON.stringify(recs));
+                }
+                return recs.atomico || 0;
+            } catch (e) { return score; }
+        }
+
+        function startChallengeSeries() {
+            state.challengeRound = 0;
+            state.challengeScore = 0;
+            state.challengeDone = [];
+            document.getElementById('btn-new-series').classList.add('hidden');
+            nextChallenge();
+        }
+
+        function nextChallenge() {
+            if (state.challengeRound >= state.challengeTotal) {
+                showChallengeSummary();
+                return;
+            }
+            // Elegir un elemento al azar sin repetir en la serie
+            const available = Object.keys(ELEMENTS_DATA).map(Number).filter(z => !state.challengeDone.includes(z));
+            const z = available[Math.floor(Math.random() * available.length)];
+            const el = ELEMENTS_DATA[z];
+            const n = CHALLENGE_NEUTRONS[z];
+            state.challenge = { z, n, a: z + n, name: el.name, symbol: el.symbol };
+            state.challengeDone.push(z);
+            state.challengeRound++;
+            state.challengeAttempts = 0;
+            resetAtom();
+            document.getElementById('btn-next-challenge').classList.add('hidden');
+            document.getElementById('btn-check-challenge').classList.remove('hidden');
+            document.getElementById('challenge-feedback').innerHTML = 'Añade protones, neutrones y electrones hasta armar el átomo objetivo y pulsa <strong>Comprobar</strong>.';
+            document.getElementById('challenge-feedback').className = 'text-[11px] sm:text-xs leading-relaxed bg-gray-900/60 border border-gray-800 rounded-xl px-3 py-2 text-gray-400';
+            updateChallengePanel();
+        }
+
+        function checkChallenge() {
+            if (!state.challenge) return;
+            const t = state.challenge;
+            state.challengeAttempts++;
+            const fb = document.getElementById('challenge-feedback');
+            const okP = state.protons === t.z;
+            const okN = state.neutrons === t.n;
+            const okE = state.electrons === t.z;
+            if (okP && okN && okE) {
+                const firstTry = state.challengeAttempts === 1;
+                const pts = firstTry ? 150 : 100;
+                state.challengeScore += pts;
+                qg2SaveRecordAtomico(state.challengeScore);
+                playSound('success');
+                fb.innerHTML = `✅ <strong class="text-emerald-300">¡Correcto! +${pts} pts</strong>${firstTry ? ' (a la primera)' : ''}<br><span class="text-gray-400">${t.name} (${t.symbol}): Z = ${t.z}, A = ${t.a}, ${t.z} electrones.</span>`;
+                fb.className = 'text-[11px] sm:text-xs leading-relaxed bg-emerald-950/50 border border-emerald-500/30 rounded-xl px-3 py-2';
+                document.getElementById('btn-next-challenge').classList.remove('hidden');
+                document.getElementById('btn-check-challenge').classList.add('hidden');
+                updateChallengePanel();
+            } else {
+                playSound('error');
+                const faltan = [];
+                if (!okP) faltan.push(`protones: tienes ${state.protons}, necesitas ${t.z}`);
+                if (!okN) faltan.push(`neutrones: tienes ${state.neutrons}, necesitas ${t.n}`);
+                if (!okE) faltan.push(`electrones: tienes ${state.electrons}, necesitas ${t.z}`);
+                fb.innerHTML = `❌ <strong class="text-red-300">Aún no coincide:</strong><br><span class="text-gray-300">${faltan.join(' · ')}</span>`;
+                fb.className = 'text-[11px] sm:text-xs leading-relaxed bg-red-950/50 border border-red-500/30 rounded-xl px-3 py-2';
+            }
+        }
+
+        function showChallengeSummary() {
+            const record = qg2SaveRecordAtomico(state.challengeScore);
+            const fb = document.getElementById('challenge-feedback');
+            fb.innerHTML = `🏆 <strong class="text-yellow-300">¡Serie completa!</strong><br><span class="text-gray-300">Puntaje: ${state.challengeScore} pts · Récord: ${record} pts</span>`;
+            fb.className = 'text-[11px] sm:text-xs leading-relaxed bg-yellow-950/40 border border-yellow-500/30 rounded-xl px-3 py-2';
+            document.getElementById('challenge-target').innerHTML = 'Serie de 10 retos terminada. ¡Felicidades!';
+            document.getElementById('btn-check-challenge').classList.add('hidden');
+            document.getElementById('btn-next-challenge').classList.add('hidden');
+            document.getElementById('btn-new-series').classList.remove('hidden');
+            state.challenge = null;
+            updateChallengePanel();
+        }
+
+        function updateChallengePanel() {
+            const panel = document.getElementById('challenge-panel');
+            if (!panel) return;
+            panel.classList.toggle('hidden', state.mode !== 'reto');
+            if (state.mode !== 'reto') return;
+            document.getElementById('challenge-round').innerText = `${Math.min(state.challengeRound, state.challengeTotal)}/${state.challengeTotal}`;
+            document.getElementById('challenge-score').innerText = state.challengeScore;
+            document.getElementById('challenge-record').innerText = qg2GetRecordAtomico();
+            if (state.challenge) {
+                const t = state.challenge;
+                document.getElementById('challenge-target').innerHTML =
+                    `Arma el átomo de: <strong class="text-cyan-300">${t.name} (${t.symbol})</strong><br><span class="font-mono text-cyan-200">Z = ${t.z} · A = ${t.a}</span>`;
+            }
+        }
+
+        function setMode(mode) {
+            state.mode = mode;
+            document.getElementById('btn-mode-libre').classList.toggle('active-mode', mode === 'libre');
+            document.getElementById('btn-mode-reto').classList.toggle('active-mode', mode === 'reto');
+            document.getElementById('preset-select').disabled = (mode === 'reto');
+            document.getElementById('btn-new-series').classList.add('hidden');
+            document.getElementById('btn-next-challenge').classList.add('hidden');
+            if (mode === 'reto') {
+                startChallengeSeries();
+            } else {
+                state.challenge = null;
+                resetAtom();
+                updateChallengePanel();
+            }
+        }
+
         document.getElementById('btn-reset').addEventListener('click', resetAtom);
+        document.getElementById('btn-mode-libre').addEventListener('click', () => setMode('libre'));
+        document.getElementById('btn-mode-reto').addEventListener('click', () => setMode('reto'));
+        document.getElementById('btn-check-challenge').addEventListener('click', checkChallenge);
+        document.getElementById('btn-next-challenge').addEventListener('click', nextChallenge);
+        document.getElementById('btn-new-series').addEventListener('click', startChallengeSeries);
 
         document.getElementById('btn-toggle-orbit').addEventListener('click', () => {
             state.isOrbiting = !state.isOrbiting;
@@ -1126,13 +1316,21 @@
             }
         });
 
+        function updateSoundIcon() {
+            const soundIcon = document.getElementById('sound-icon');
+            if (!soundIcon) return;
+            soundIcon.className = state.soundEnabled ? 'fa-solid fa-volume-high text-green-400' : 'fa-solid fa-volume-xmark text-red-400';
+        }
         document.getElementById('btn-toggle-sound').addEventListener('click', () => {
             state.soundEnabled = !state.soundEnabled;
-            const soundIcon = document.getElementById('sound-icon');
-            if (state.soundEnabled) {
-                soundIcon.className = 'fa-solid fa-volume-high text-green-400';
-            } else {
-                soundIcon.className = 'fa-solid fa-volume-xmark text-red-400';
+            try { localStorage.setItem('qg2-sonido', state.soundEnabled ? 'on' : 'off'); } catch (e) {}
+            updateSoundIcon();
+        });
+        // Contrato qg2-sonido: el interruptor global del hub silencia este juego
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'qg2-sonido') {
+                state.soundEnabled = e.newValue !== 'off';
+                updateSoundIcon();
             }
         });
 
@@ -1164,6 +1362,8 @@
         window.onload = function() {
             populateJars();
             renderAtom();
+            updateSoundIcon();
+            updateChallengePanel();
         };
     </script>
 </body>

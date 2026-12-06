@@ -89,6 +89,9 @@
                     <span class="text-xs font-medium text-slate-300 mr-1">Racha:</span>
                     <span id="streak-display" class="text-sm font-bold text-indigo-400 code-font">0</span>
                 </div>
+                <button id="sound-toggle" onclick="toggleSound()" title="Sonido: activado" class="flex items-center bg-slate-800/80 px-3 py-1.5 rounded-lg border border-slate-700 hover:border-sky-500/50 transition-colors">
+                    <i id="sound-icon" class="fa-solid fa-volume-high text-sky-400"></i>
+                </button>
                 <div class="text-right hidden lg:block border-l border-slate-800 pl-4">
                     <p class="text-[11px] font-semibold text-indigo-300">Aide Mata Munguia, Jose Francisco Arteaga Orozco</p>
                     <p class="text-[10px] text-slate-400">Departamento de Química, CUCEI</p>
@@ -189,6 +192,19 @@
                         Sistema preparado. Ingrese respuestas con precisión de 2 decimales.
                     </p>
                 </div>
+            </div>
+
+            <!-- Gráfica ΔT contra molalidad -->
+            <div class="glass-panel rounded-2xl p-5 shadow-xl">
+                <h3 class="text-xs font-semibold text-slate-300 uppercase tracking-wider flex items-center gap-2 mb-1">
+                    <i class="fa-solid fa-chart-line text-sky-400"></i>
+                    ΔT contra molalidad
+                </h3>
+                <p id="deltaT-caption" class="text-[11px] text-slate-400 mb-2"></p>
+                <div class="w-full rounded-xl overflow-hidden bg-slate-950/80 border border-slate-800/80">
+                    <canvas id="deltaTCanvas" class="w-full block" style="height: 220px"></canvas>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-2">$\Delta T_e = K_e \cdot m \cdot i$ (naranja) y $\Delta T_f = K_f \cdot m \cdot i$ (azul), para $m$ de 0 a 1.0 mol/kg. La línea vertical marca la molalidad del ejercicio actual, cuando aplica.</p>
             </div>
         </div>
 
@@ -302,7 +318,13 @@
             benceno: { name: 'Benceno (C₆H₆)', Ke: 2.53, Kf: 5.12, Tboil: 80.1, Tfreeze: 5.5 },
             etanol: { name: 'Etanol (C₂H₅OH)', Ke: 1.22, Kf: 1.99, Tboil: 78.4, Tfreeze: -114.6 },
             ciclohexano: { name: 'Ciclohexano (C₆H₁₂)', Ke: 2.79, Kf: 20.0, Tboil: 80.7, Tfreeze: 6.5 },
-            acido_acetico: { name: 'Ácido Acético (CH₃COOH)', Ke: 3.07, Kf: 3.90, Tboil: 117.9, Tfreeze: 16.6 }
+            acido_acetico: { name: 'Ácido Acético (CH₃COOH)', Ke: 3.07, Kf: 3.90, Tboil: 117.9, Tfreeze: 16.6 },
+            tetracloruro_carbono: { name: 'Tetracloruro de Carbono (CCl₄)', Ke: 5.03, Kf: 29.8, Tboil: 76.8, Tfreeze: -22.9 },
+            cloroformo: { name: 'Cloroformo (CHCl₃)', Ke: 3.63, Kf: 4.68, Tboil: 61.2, Tfreeze: -63.5 },
+            naftaleno: { name: 'Naftaleno (C₁₀H₈)', Ke: 5.8, Kf: 6.9, Tboil: 218.0, Tfreeze: 80.2 },
+            eter_dietilico: { name: 'Éter Dietílico ((C₂H₅)₂O)', Ke: 2.02, Kf: 1.79, Tboil: 34.6, Tfreeze: -116.3 },
+            fenol: { name: 'Fenol (C₆H₅OH)', Ke: 3.56, Kf: 7.27, Tboil: 181.7, Tfreeze: 40.9 },
+            nitrobenceno: { name: 'Nitrobenceno (C₆H₅NO₂)', Ke: 5.24, Kf: 6.87, Tboil: 210.8, Tfreeze: 5.7 }
         };
 
         const SOLUTES = {
@@ -349,10 +371,13 @@
                 },
                 {
                     id: 'e3', num: '3', title: 'Molalidad a partir de T. ebullición',
-                    statement: 'Calculé la concentración molal de una solución en {solvent} con {solute} que tiene un punto de ebullición de 100.126 °C.',
+                    statement: 'Calculé la concentración molal de una solución en {solvent} con {solute} que tiene un punto de ebullición de {target} °C.',
                     type: 'm', defaultSolvent: 'agua', defaultSolute: 'glucosa',
+                    // El punto de ebullición dado es Tboil + 0.126 °C (100.126 °C en agua):
+                    // depende del disolvente para que el ejercicio siga siendo válido con cualquier solvente.
+                    targetDelta: 0.126, targetKind: 'tb',
                     calc: (sol, solv) => {
-                        const tbGiven = 100.126;
+                        const tbGiven = solv.Tboil + 0.126;
                         const dTe = tbGiven - solv.Tboil;
                         const m = dTe / (solv.Ke * sol.i);
                         return { answers: { m: m }, dTe: dTe };
@@ -392,10 +417,12 @@
                 },
                 {
                     id: 'e6', num: '6', title: 'Masa de soluto para T. ebullición de 100.0238 °C',
-                    statement: 'Calculé los gramos de {solute} que se necesitan agregar a 600 g de {solvent} para obtener una solución que tenga un punto de ebullición de 100.0238 °C.',
+                    statement: 'Calculé los gramos de {solute} que se necesitan agregar a 600 g de {solvent} para obtener una solución que tenga un punto de ebullición de {target} °C.',
                     type: 'mass', defaultSolvent: 'agua', defaultSolute: 'glucosa',
+                    // El punto de ebullición objetivo es Tboil + 0.0238 °C (100.0238 °C en agua).
+                    targetDelta: 0.0238, targetKind: 'tb',
                     calc: (sol, solv) => {
-                        const targetTb = 100.0238;
+                        const targetTb = solv.Tboil + 0.0238;
                         const dTe = targetTb - solv.Tboil;
                         const m = dTe / (solv.Ke * sol.i);
                         const moles = m * 0.6;
@@ -447,15 +474,17 @@
                         return { answers: { tf: tf }, dTf: dTf };
                     },
                     inputs: [{ id: 'tf', label: 'Punto de Fusión ($T_f$ en °C)', placeholder: 'ej. -0.19', unit: '°C' }],
-                    hint: '$\\Delta T_f = i \\cdot K_f \\cdot m = 1.86 \\times 0.1 = 0.186\\text{ °C}$. $T_f = 0 - 0.186\\text{ °C}$.',
+                    hint: '$\\Delta T_f = i \\cdot K_f \\cdot m$. $T_f = T_{f,0} - \\Delta T_f$ (usa la $K_f$ del solvente seleccionado).',
                     explanation: 'Aplica el descenso crioscópico al punto de congelación estándar del solvente.'
                 },
                 {
                     id: 'f3', num: '10', title: 'Molalidad a partir de punto de fusión (-0.186 °C)',
-                    statement: 'Calculé la concentración molal de una solución en {solvent} con {solute} que tiene un punto de fusión de −0.186 °C.',
+                    statement: 'Calculé la concentración molal de una solución en {solvent} con {solute} que tiene un punto de fusión de {target} °C.',
                     type: 'm', defaultSolvent: 'agua', defaultSolute: 'glucosa',
+                    // El punto de fusión dado es Tfreeze − 0.186 °C (−0.186 °C en agua).
+                    targetDelta: 0.186, targetKind: 'tf',
                     calc: (sol, solv) => {
-                        const targetTf = -0.186;
+                        const targetTf = solv.Tfreeze - 0.186;
                         const dTf = solv.Tfreeze - targetTf;
                         const m = dTf / (solv.Kf * sol.i);
                         return { answers: { m: m }, dTf: dTf };
@@ -549,6 +578,41 @@
         let streak = 0;
         let audioCtx = null;
 
+        // Contrato de sonido global (qg2-sonido): 'on' por defecto, 'off' silencia.
+        let soundEnabled = true;
+        try { soundEnabled = localStorage.getItem('qg2-sonido') !== 'off'; } catch (e) { soundEnabled = true; }
+
+        function syncSoundControl() {
+            const icon = document.getElementById('sound-icon');
+            const btn = document.getElementById('sound-toggle');
+            if (icon) icon.className = soundEnabled ? 'fa-solid fa-volume-high text-sky-400' : 'fa-solid fa-volume-xmark text-slate-500';
+            if (btn) btn.title = soundEnabled ? 'Sonido: activado' : 'Sonido: silenciado';
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            try { localStorage.setItem('qg2-sonido', soundEnabled ? 'on' : 'off'); } catch (e) {}
+            syncSoundControl();
+        }
+
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'qg2-sonido') {
+                soundEnabled = e.newValue !== 'off';
+                syncSoundControl();
+            }
+        });
+
+        // Contrato de récords: mejor puntaje por juego en 'qg2-records' (id 'coligativas').
+        function saveBestRecord() {
+            try {
+                const records = JSON.parse(localStorage.getItem('qg2-records') || '{}');
+                if (!records.coligativas || score > records.coligativas) {
+                    records.coligativas = score;
+                    localStorage.setItem('qg2-records', JSON.stringify(records));
+                }
+            } catch (e) {}
+        }
+
         function initAudio() {
             if (!audioCtx) {
                 audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -556,6 +620,7 @@
         }
 
         function playSuccessSound() {
+            if (!soundEnabled) return;
             initAudio();
             if (!audioCtx) return;
             const now = audioCtx.currentTime;
@@ -575,6 +640,7 @@
         }
 
         function playErrorSound() {
+            if (!soundEnabled) return;
             initAudio();
             if (!audioCtx) return;
             const now = audioCtx.currentTime;
@@ -600,7 +666,139 @@
             renderExerciseDropdown();
             loadSelectedExercise();
             animateLab();
+            syncSoundControl();
+            drawDeltaTChart();
+            window.addEventListener('resize', drawDeltaTChart);
         };
+
+        // Molalidad del ejercicio actual (para el marcador de la gráfica ΔT-m); null si no aplica.
+        let currentExerciseMolality = null;
+
+        // ==========================================
+        // 4b. GRÁFICA ΔT CONTRA MOLALIDAD
+        // ==========================================
+        // Dibuja ΔTe = Ke·m·i y ΔTc = Kf·m·i para m de 0 a 1.0 molal, con el
+        // disolvente y el soluto (i) actualmente seleccionados. Se actualiza
+        // en loadSelectedExercise (cambio de ejercicio, disolvente o soluto).
+        function drawDeltaTChart() {
+            const canvasEl = document.getElementById('deltaTCanvas');
+            if (!canvasEl) return;
+            const solventSel = document.getElementById('solvent-select');
+            const soluteSel = document.getElementById('solute-select');
+            const solv = SOLVENTS[solventSel ? solventSel.value : 'agua'] || SOLVENTS.agua;
+            const sol = SOLUTES[soluteSel ? soluteSel.value : 'glucosa'] || SOLUTES.glucosa;
+            const i = (sol && typeof sol.i === 'number') ? sol.i : 1;
+
+            const dpr = window.devicePixelRatio || 1;
+            const cssW = canvasEl.clientWidth || 300;
+            const cssH = 220;
+            canvasEl.width = Math.round(cssW * dpr);
+            canvasEl.height = Math.round(cssH * dpr);
+            const c2 = canvasEl.getContext('2d');
+            c2.setTransform(dpr, 0, 0, dpr, 0, 0);
+            c2.clearRect(0, 0, cssW, cssH);
+
+            const padL = 46, padR = 12, padT = 12, padB = 32;
+            const plotW = cssW - padL - padR;
+            const plotH = cssH - padT - padB;
+            const mMax = 1.0;
+            let yMax = Math.max(solv.Ke, solv.Kf) * i * mMax;
+            if (!(yMax > 0)) yMax = 1;
+            yMax = Math.ceil(yMax * 1.1 * 10) / 10; // margen del 10 %, redondeado a 0.1
+
+            const x = m => padL + (m / mMax) * plotW;
+            const y = dT => padT + plotH - (dT / yMax) * plotH;
+
+            // Rejilla y etiquetas de ejes
+            c2.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+            c2.fillStyle = '#94a3b8';
+            c2.font = '10px JetBrains Mono, monospace';
+            c2.lineWidth = 1;
+            c2.textAlign = 'right';
+            c2.textBaseline = 'middle';
+            const yTicks = 5;
+            for (let t = 0; t <= yTicks; t++) {
+                const val = (yMax * t) / yTicks;
+                c2.beginPath(); c2.moveTo(padL, y(val)); c2.lineTo(padL + plotW, y(val)); c2.stroke();
+                c2.fillText(val.toFixed(1), padL - 6, y(val));
+            }
+            c2.textAlign = 'center';
+            c2.textBaseline = 'top';
+            for (let t = 0; t <= 4; t++) {
+                const m = (mMax * t) / 4;
+                c2.beginPath(); c2.moveTo(x(m), padT); c2.lineTo(x(m), padT + plotH); c2.stroke();
+                c2.fillText(m.toFixed(2), x(m), padT + plotH + 6);
+            }
+            // Ejes
+            c2.strokeStyle = 'rgba(148, 163, 184, 0.6)';
+            c2.beginPath(); c2.moveTo(padL, padT); c2.lineTo(padL, padT + plotH); c2.lineTo(padL + plotW, padT + plotH); c2.stroke();
+            // Títulos de ejes
+            c2.fillStyle = '#cbd5e1';
+            c2.font = '11px Outfit, sans-serif';
+            c2.fillText('molalidad m (mol/kg)', padL + plotW / 2, cssH - 12);
+            c2.save();
+            c2.translate(12, padT + plotH / 2);
+            c2.rotate(-Math.PI / 2);
+            c2.fillText('ΔT (°C)', 0, 0);
+            c2.restore();
+
+            // Curvas ΔTe y ΔTc
+            function drawLine(K, color) {
+                c2.strokeStyle = color;
+                c2.lineWidth = 2;
+                c2.beginPath();
+                for (let s = 0; s <= 50; s++) {
+                    const m = (mMax * s) / 50;
+                    const dT = K * m * i;
+                    if (s === 0) c2.moveTo(x(m), y(dT)); else c2.lineTo(x(m), y(dT));
+                }
+                c2.stroke();
+            }
+            drawLine(solv.Ke, '#f59e0b');
+            drawLine(solv.Kf, '#38bdf8');
+
+            // Marcador en la molalidad del ejercicio actual
+            if (typeof currentExerciseMolality === 'number' && currentExerciseMolality >= 0 && currentExerciseMolality <= mMax) {
+                const mx = x(currentExerciseMolality);
+                c2.strokeStyle = 'rgba(226, 232, 240, 0.7)';
+                c2.setLineDash([4, 4]);
+                c2.lineWidth = 1;
+                c2.beginPath(); c2.moveTo(mx, padT); c2.lineTo(mx, padT + plotH); c2.stroke();
+                c2.setLineDash([]);
+                [[solv.Ke, '#f59e0b'], [solv.Kf, '#38bdf8']].forEach(([K, color]) => {
+                    c2.beginPath();
+                    c2.arc(mx, y(K * currentExerciseMolality * i), 4, 0, Math.PI * 2);
+                    c2.fillStyle = color;
+                    c2.fill();
+                    c2.strokeStyle = '#0f172a';
+                    c2.stroke();
+                });
+            }
+
+            // Leyenda
+            c2.font = '11px Outfit, sans-serif';
+            c2.textAlign = 'left';
+            c2.textBaseline = 'middle';
+            const legend = [
+                ['ΔTe = Ke·m·i', '#f59e0b'],
+                ['ΔTc = Kf·m·i', '#38bdf8']
+            ];
+            legend.forEach(([label, color], idx) => {
+                const lx = padL + 8, ly = padT + 10 + idx * 16;
+                c2.strokeStyle = color;
+                c2.lineWidth = 3;
+                c2.beginPath(); c2.moveTo(lx, ly); c2.lineTo(lx + 16, ly); c2.stroke();
+                c2.fillStyle = '#e2e8f0';
+                c2.fillText(label, lx + 22, ly);
+            });
+
+            // Pie con los valores usados
+            const caption = document.getElementById('deltaT-caption');
+            if (caption) {
+                caption.textContent = `${solv.name} — Ke = ${solv.Ke} °C/m, Kf = ${solv.Kf} °C/m, i = ${i}` +
+                    (typeof currentExerciseMolality === 'number' ? ` · m del ejercicio: ${currentExerciseMolality.toFixed(3)} mol/kg` : '');
+            }
+        }
 
         function populateSolventAndSoluteDropdowns() {
             const solventSel = document.getElementById('solvent-select');
@@ -697,6 +895,23 @@
                 .replace('{solvent}', currentSolvent.name)
                 .replace('{solute}', currentSolute.name);
 
+            // Ejercicios con temperatura objetivo fija en agua: el objetivo depende
+            // del disolvente (Tboil/Tfreeze + ΔT fijo) para seguir siendo válido.
+            if (ex.targetDelta != null) {
+                const target = ex.targetKind === 'tf'
+                    ? currentSolvent.Tfreeze - ex.targetDelta
+                    : currentSolvent.Tboil + ex.targetDelta;
+                statementText = statementText.replace('{target}', target.toFixed(3));
+            }
+
+            // Molalidad del ejercicio actual (marcador de la gráfica ΔT-m)
+            try {
+                const calcRes = ex.calc(currentSolute, currentSolvent);
+                currentExerciseMolality = (calcRes && typeof calcRes.m === 'number') ? calcRes.m : null;
+            } catch (e) {
+                currentExerciseMolality = null;
+            }
+
             document.getElementById('problem-num-tag').innerText = `EJERCICIO #${ex.num} (${currentCategory.toUpperCase()})`;
             document.getElementById('problem-statement').innerText = statementText;
 
@@ -724,6 +939,7 @@
             document.getElementById('hint-body').innerHTML = ex.hint;
 
             resetCanvasState();
+            drawDeltaTChart();
 
             if (window.MathJax) MathJax.typesetPromise();
         }
@@ -779,6 +995,7 @@
                 playSuccessSound();
                 score += 100;
                 streak += 1;
+                saveBestRecord();
                 document.getElementById('score-display').innerText = score;
                 document.getElementById('streak-display').innerText = streak;
 

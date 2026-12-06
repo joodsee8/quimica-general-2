@@ -169,6 +169,23 @@
                     <span><strong>Tip para iPhone / iPad:</strong> Toca el botón <em>Compartir</em> en Safari y elige <em>"Agregar a pantalla de inicio"</em> para jugar en pantalla completa.</span>
                 </div>
 
+                <!-- Selector de dificultad -->
+                <div class="w-full text-left">
+                    <p class="text-[11px] text-slate-400 font-mono mb-2 tracking-widest">DIFICULTAD:</p>
+                    <div class="grid grid-cols-3 gap-2" id="difficultySelector">
+                        <button type="button" data-diff="facil" class="diff-btn px-2 py-2.5 rounded-xl border border-slate-700 bg-slate-900 text-slate-300 font-mono text-xs transition active:scale-95">
+                            <span class="block text-base">😌</span>FÁCIL<span class="block text-[10px] text-slate-500">20 min · pistas −15 s</span>
+                        </button>
+                        <button type="button" data-diff="normal" class="diff-btn px-2 py-2.5 rounded-xl border border-emerald-600 bg-emerald-950 text-emerald-300 font-mono text-xs transition active:scale-95 ring-2 ring-white/70">
+                            <span class="block text-base">😐</span>NORMAL<span class="block text-[10px] text-slate-500">15 min · pistas −30 s</span>
+                        </button>
+                        <button type="button" data-diff="dificil" class="diff-btn px-2 py-2.5 rounded-xl border border-red-700 bg-red-950 text-red-300 font-mono text-xs transition active:scale-95">
+                            <span class="block text-base">😱</span>DIFÍCIL<span class="block text-[10px] text-slate-500">10 min · pistas −45 s</span>
+                        </button>
+                    </div>
+                    <p id="menuRecordLine" class="text-[11px] text-amber-400 font-mono mt-2 hidden">🏆 Récord: <span id="menuRecordValue"></span> pts</p>
+                </div>
+
                 <div class="flex flex-col sm:flex-row space-y-2.5 sm:space-y-0 sm:space-x-3 w-full">
                     <button id="btnStartGame" class="w-full bg-red-700 hover:bg-red-600 active:scale-95 text-white font-bold py-3.5 px-6 rounded-xl shadow-lg transition font-mono text-sm tracking-wide flex items-center justify-center space-x-2">
                         <span>ENTRAR AL ESCAPE ROOM</span>
@@ -350,6 +367,31 @@
         }
         const sound = new SoundEngine();
 
+        // Preferencia global de sonido (la fija el hub en 'qg2-sonido'): 'off' silencia el juego
+        function applyGlobalSoundPref() {
+            try {
+                const off = localStorage.getItem('qg2-sonido') === 'off';
+                sound.muted = off;
+                const btn = document.getElementById('btnAudioToggle');
+                if (btn) btn.innerText = off ? '🔇' : '🔊';
+            } catch(e) {}
+        }
+        window.addEventListener('storage', (e) => { if (e.key === 'qg2-sonido') applyGlobalSoundPref(); });
+        applyGlobalSoundPref();
+
+        // Récords: mejor puntaje por juego en 'qg2-records' (solo se actualiza este juego)
+        function qg2SaveBestRecord(gameId, score) {
+            try {
+                const recs = JSON.parse(localStorage.getItem('qg2-records') || '{}');
+                const prev = typeof recs[gameId] === 'number' ? recs[gameId] : 0;
+                if (score > prev) { recs[gameId] = score; localStorage.setItem('qg2-records', JSON.stringify(recs)); return score; }
+                return prev;
+            } catch(e) { return score; }
+        }
+        function qg2GetBestRecord(gameId) {
+            try { const recs = JSON.parse(localStorage.getItem('qg2-records') || '{}'); return typeof recs[gameId] === 'number' ? recs[gameId] : null; } catch(e) { return null; }
+        }
+
         // Global unlock listener for iOS AudioContext
         const unlockAudioOnTouch = () => {
             sound.initAndUnlock();
@@ -485,14 +527,25 @@
             }
         ];
 
+        // Dificultad: tiempo, costo de pista, tolerancias y multiplicador de puntaje
+        const DIFFICULTY_CONFIG = {
+            facil:   { label: 'Fácil',   time: 1200, hintCost: 15, tolMoles: 0.10, tolExcess: 4.0, tolTheo: 4.0, tolYield: 4.0, scoreMult: 1.0 },
+            normal:  { label: 'Normal',  time: 900,  hintCost: 30, tolMoles: 0.05, tolExcess: 2.0, tolTheo: 2.0, tolYield: 2.5, scoreMult: 1.25 },
+            dificil: { label: 'Difícil', time: 600,  hintCost: 45, tolMoles: 0.02, tolExcess: 1.0, tolTheo: 1.0, tolYield: 1.0, scoreMult: 1.5 }
+        };
+
         let gameState = {
             currentRoom: 1,
+            difficulty: 'normal',
+            timeLimit: 900,
             timeRemaining: 900,
             timerId: null,
             reaction: null,
             inventory: [],
             room3Data: {},
-            room4Data: {}
+            room4Data: {},
+            score: 0,
+            hintsUsed: 0
         };
 
         function showToast(msg, icon = '⚠️') {
@@ -522,7 +575,7 @@
                 gameState.timeRemaining--;
                 updateTimerDisplay();
 
-                const gasPercent = Math.min(100, ((900 - gameState.timeRemaining) / 900) * 100);
+                const gasPercent = Math.min(100, ((gameState.timeLimit - gameState.timeRemaining) / gameState.timeLimit) * 100);
                 document.getElementById('gasBar').style.width = `${gasPercent}%`;
 
                 if (gameState.timeRemaining <= 0) {
@@ -542,9 +595,14 @@
             const randomIndex = Math.floor(Math.random() * REDOX_DATABASE.length);
             gameState.reaction = REDOX_DATABASE[randomIndex];
             gameState.currentRoom = 1;
-            gameState.timeRemaining = 900;
+            const cfg = DIFFICULTY_CONFIG[gameState.difficulty];
+            gameState.timeLimit = cfg.time;
+            gameState.timeRemaining = cfg.time;
+            gameState.score = 0;
+            gameState.hintsUsed = 0;
             gameState.room3Data = {};
             gameState.room4Data = {};
+            updateTimerDisplay();
 
             startTimer();
 
@@ -665,8 +723,9 @@
                 });
 
                 if (correctCount === r.elements.length) {
+                    gameState.score += 250;
                     sound.playSuccess();
-                    showToast("¡Balance de masa por elementos correcto!", "✅");
+                    showToast("¡Balance de masa por elementos correcto! (+250 pts)", "✅");
                     setTimeout(() => loadRoom(2), 1000);
                 } else {
                     triggerScareEffect();
@@ -787,8 +846,9 @@
                 });
 
                 if (step1Valid && step2Valid && coeffValid) {
+                    gameState.score += 250;
                     sound.playSuccess();
-                    showToast("¡Extractor activado! Coeficientes validados.", "✅");
+                    showToast("¡Extractor activado! Coeficientes validados. (+250 pts)", "✅");
                     setTimeout(() => loadRoom(3), 1000);
                 } else {
                     triggerScareEffect();
@@ -896,14 +956,16 @@
                 const userRL = document.getElementById('r3_selectRL').value;
                 const userExcessGrams = parseFloat(document.getElementById('r3_excessGrams').value);
 
-                const n1Valid = Math.abs(userN1 - d.n1Initial) < 0.05;
-                const n2Valid = Math.abs(userN2 - d.n2Initial) < 0.05;
+                const cfg = DIFFICULTY_CONFIG[gameState.difficulty];
+                const n1Valid = Math.abs(userN1 - d.n1Initial) < cfg.tolMoles;
+                const n2Valid = Math.abs(userN2 - d.n2Initial) < cfg.tolMoles;
                 const rlValid = (userRL === d.limiting);
-                const excessValid = Math.abs(userExcessGrams - d.excessGramsRemaining) < 2.0;
+                const excessValid = Math.abs(userExcessGrams - d.excessGramsRemaining) < cfg.tolExcess;
 
                 if (n1Valid && n2Valid && rlValid && excessValid) {
+                    gameState.score += 250;
                     sound.playSuccess();
-                    showToast("¡Válvula de caldera estabilizada!", "✅");
+                    showToast("¡Válvula de caldera estabilizada! (+250 pts)", "✅");
                     setTimeout(() => loadRoom(4), 1000);
                 } else {
                     triggerScareEffect();
@@ -981,10 +1043,12 @@
                 const userTheo = parseFloat(document.getElementById('r4_theoGrams').value);
                 const userPercent = parseFloat(document.getElementById('r4_yieldPercent').value);
 
-                const theoValid = Math.abs(userTheo - d4.theoreticalGrams) < 2.0;
-                const percentValid = Math.abs(userPercent - d4.yieldPercent) < 2.5;
+                const cfg = DIFFICULTY_CONFIG[gameState.difficulty];
+                const theoValid = Math.abs(userTheo - d4.theoreticalGrams) < cfg.tolTheo;
+                const percentValid = Math.abs(userPercent - d4.yieldPercent) < cfg.tolYield;
 
                 if (theoValid && percentValid) {
+                    gameState.score += 250;
                     sound.playSuccess();
                     clearInterval(gameState.timerId);
                     showVictoryScreen();
@@ -999,12 +1063,21 @@
             document.getElementById('screenGameRoom').classList.add('hidden');
             document.getElementById('screenVictory').classList.remove('hidden');
 
-            const m = Math.floor((900 - gameState.timeRemaining) / 60);
-            const s = (900 - gameState.timeRemaining) % 60;
+            const cfg = DIFFICULTY_CONFIG[gameState.difficulty];
+            const elapsed = gameState.timeLimit - gameState.timeRemaining;
+            const m = Math.floor(elapsed / 60);
+            const s = elapsed % 60;
+            // Puntaje: 250 por sala + 1 por segundo restante, por el multiplicador de dificultad
+            const finalScore = Math.round((gameState.score + gameState.timeRemaining) * cfg.scoreMult);
+            const best = qg2SaveBestRecord('asylum-alg', finalScore);
 
             const statsBox = document.getElementById('victoryStats');
             statsBox.innerHTML = `
                 <p><strong>Tiempo total:</strong> ${m} min ${s} s</p>
+                <p><strong>Dificultad:</strong> ${cfg.label} (×${cfg.scoreMult})</p>
+                <p><strong>Puntaje:</strong> ${finalScore} pts (salas: ${gameState.score} + tiempo restante: ${gameState.timeRemaining})</p>
+                <p><strong>Pistas usadas:</strong> ${gameState.hintsUsed}</p>
+                <p class="text-amber-400 font-bold">🏆 Récord: ${best} pts</p>
                 <p><strong>Reacción Redox:</strong> ${gameState.reaction.reactants.join(' + ')} ➔ ${gameState.reaction.products.join(' + ')}</p>
                 <p><strong>Reactivo Limitante:</strong> ${gameState.room3Data.limiting}</p>
                 <p><strong>Rendimiento %:</strong> ${gameState.room4Data.yieldPercent}%</p>
@@ -1035,6 +1108,7 @@
 
         document.getElementById('btnAudioToggle').addEventListener('click', (e) => {
             sound.muted = !sound.muted;
+            try { localStorage.setItem('qg2-sonido', sound.muted ? 'off' : 'on'); } catch(err) {}
             e.target.innerText = sound.muted ? "🔇" : "🔊";
         });
 
@@ -1058,7 +1132,9 @@
         });
 
         document.getElementById('btnHint').addEventListener('click', () => {
-            gameState.timeRemaining = Math.max(10, gameState.timeRemaining - 30);
+            const cfg = DIFFICULTY_CONFIG[gameState.difficulty];
+            gameState.timeRemaining = Math.max(10, gameState.timeRemaining - cfg.hintCost);
+            gameState.hintsUsed++;
             updateTimerDisplay();
             sound.playBeep(220, 'sawtooth', 0.2);
 
@@ -1080,6 +1156,26 @@
             }
             showToast(hintMsg, "💡");
         });
+
+        // Selector de dificultad del menú principal
+        document.querySelectorAll('#difficultySelector .diff-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                gameState.difficulty = btn.getAttribute('data-diff');
+                document.querySelectorAll('#difficultySelector .diff-btn').forEach(b => b.classList.remove('ring-2', 'ring-white/70'));
+                btn.classList.add('ring-2', 'ring-white/70');
+                sound.initAndUnlock();
+                sound.playBeep(440, 'sine', 0.08);
+            });
+        });
+
+        // Mostrar el récord guardado en el menú
+        (function showMenuRecord() {
+            const best = qg2GetBestRecord('asylum-alg');
+            if (best !== null) {
+                document.getElementById('menuRecordValue').innerText = best;
+                document.getElementById('menuRecordLine').classList.remove('hidden');
+            }
+        })();
 
         window.onload = function() {
             resizeCanvas();

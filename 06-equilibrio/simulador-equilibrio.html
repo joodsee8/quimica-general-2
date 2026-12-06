@@ -54,6 +54,10 @@
   @media (max-width: 640px) { .dir-btns { grid-template-columns: 1fr; } }
   .scenario { display: block; width: 100%; text-align: left; min-height: 52px; padding: 10px 14px; margin-bottom: 8px; border-radius: 12px; border: 2px solid #cbd5e1; background: #fff; font-size: 1rem; cursor: pointer; }
   .scenario.active { background: #4338ca; border-color: #4338ca; color: #fff; }
+  .qk-chart-wrap { margin-top: 14px; }
+  .qk-chart-wrap canvas { width: 100%; height: 300px; display: block; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; }
+  .qk-legend { font-size: .92rem; color: #475569; margin: 8px 2px 0; line-height: 1.5; }
+  .qk-values { font-size: .92rem; margin: 6px 2px 0; line-height: 1.5; }
 </style>
 </head>
 <body>
@@ -139,6 +143,12 @@
       </div>
       <div style="margin-top:12px;"><button class="btn btn-primary" style="width:100%;" onclick="solveICE()">🧮 Resolver la tabla ICE</button></div>
       <div id="ice-result"></div>
+      <div class="qk-chart-wrap" id="qk-chart-wrap">
+        <h3>Gráfica Q contra K</h3>
+        <canvas id="qk-chart" aria-label="Gráfica de Q contra K a lo largo del avance de la reacción"></canvas>
+        <p class="qk-values" id="qk-values">Resuelve la tabla ICE para ver cómo cambia Q desde el inicio hasta el equilibrio.</p>
+        <p class="qk-legend">Q &lt; K → avanza hacia productos; Q &gt; K → avanza hacia reactivos; Q = K → equilibrio.</p>
+      </div>
     </div>
   </section>
 
@@ -172,6 +182,7 @@
         <span>✅ Aciertos: <b id="ex-good">0</b></span>
         <span>🎯 Intentos: <b id="ex-tries">0</b></span>
         <span>🔥 Racha: <b id="ex-streak">0</b></span>
+        <span>🏆 Récord: <b id="ex-record">0</b></span>
       </div>
       <p class="muted" style="margin-top:12px;">Te doy una reacción, K y concentraciones iniciales. Predice el sentido del desplazamiento.</p>
       <div class="formula" id="ex-problem">Pulsa «Nuevo ejercicio» para empezar.</div>
@@ -296,6 +307,7 @@ function setReaction(r) {
   document.getElementById('rxn-note').textContent = r === 'ammonia'
     ? 'Kc = 0.5 es un valor de ejemplo a una temperatura dada: el valor real de K depende de la temperatura.'
     : 'Reacción genérica A + B ⇌ C. Escribe cualquier K mayor que cero.';
+  clearQKGraph();
   calcQ();
 }
 
@@ -304,6 +316,7 @@ function showTab(t) {
     document.getElementById('tab-' + k).classList.toggle('hidden', k !== t);
     document.getElementById('tab-' + k + '-btn').className = 'btn ' + (k === t ? 'btn-primary' : 'btn-ghost');
   });
+  if (t === 'ice') renderQKGraph();
 }
 
 /* ---- Q vs K ---- */
@@ -344,9 +357,9 @@ function solveICE() {
   var init = iceInputs();
   var K = parseFloat(document.getElementById('ice-k').value);
   var out = document.getElementById('ice-result');
-  if (isNaN(K) || K <= 0) { out.innerHTML = '<div class="feedback bad">K debe ser mayor que 0.</div>'; return; }
+  if (isNaN(K) || K <= 0) { out.innerHTML = '<div class="feedback bad">K debe ser mayor que 0.</div>'; clearQKGraph(); return; }
   var sol = solveXi(reaction, init, K);
-  if (!sol.ok) { out.innerHTML = '<div class="feedback bad">' + sol.note + '</div>'; return; }
+  if (!sol.ok) { out.innerHTML = '<div class="feedback bad">' + sol.note + '</div>'; clearQKGraph(); return; }
   var sp = species(reaction);
   var xi = sol.xi;
   var eq = concAt(reaction, init, xi);
@@ -367,6 +380,151 @@ function solveICE() {
     '<li><b>Paso 3.</b> Se resuelve Q(ξ) = K. Aquí ξ = ' + fmt(xi, 4) + ' M.</li>' +
     '<li><b>Paso 4.</b> Comprobación: Q en el equilibrio = ' + fmtSci(qeq) + ' ≈ K = ' + fmtSci(K) + ' ✓</li>' +
     '</ol>';
+  drawQKGraph(init, K, sol);
+}
+
+/* ---- Gráfica Q vs K (eje X = avance ξ, eje Y = log₁₀ Q) ----
+   Usa las concentraciones REALES de la simulación: Q(ξ) se calcula con
+   qOf() y concAt() sobre la trayectoria ξ = 0 → ξ de equilibrio. */
+var qkData = null;
+var QK_N = 25;
+function supExp(e) {
+  var map = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
+  return String(e).split('').map(function (ch) { return map[ch] || ch; }).join('');
+}
+function fmtPlainSci(x) {
+  if (x === 0) return '0';
+  if (!isFinite(x)) return '∞';
+  var e = Math.floor(Math.log10(x));
+  var m = x / Math.pow(10, e);
+  if (e >= -2 && e <= 2) return x.toPrecision(3);
+  return m.toFixed(2) + ' × 10' + supExp(e);
+}
+function drawQKGraph(init, K, sol) {
+  var xiEq = sol.xi;
+  var pts = [];
+  for (var i = 0; i < QK_N; i++) {
+    var xi = QK_N === 1 ? 0 : xiEq * i / (QK_N - 1);
+    pts.push({ xi: xi, q: qOf(reaction, concAt(reaction, init, xi)) });
+  }
+  qkData = { pts: pts, K: K, xiEq: xiEq, q0: sol.q0 };
+  renderQKGraph();
+  var mid = pts[Math.floor(QK_N / 2)];
+  var qeq = qOf(reaction, concAt(reaction, init, xiEq));
+  document.getElementById('qk-values').innerHTML =
+    'Q inicial (ξ = 0) = <b>' + fmtSci(sol.q0) + '</b> · Q a mitad del avance (ξ = ' + fmt(mid.xi, 3) + ' M) = <b>' + fmtSci(mid.q) + '</b> · Q en el equilibrio (ξ = ' + fmt(xiEq, 4) + ' M) = <b>' + fmtSci(qeq) + '</b> ≈ K = <b>' + fmtSci(K) + '</b>';
+}
+function clearQKGraph() {
+  qkData = null;
+  var cv = document.getElementById('qk-chart');
+  if (cv && cv.getContext) { var ctx = cv.getContext('2d'); if (ctx) ctx.clearRect(0, 0, cv.width, cv.height); }
+  var v = document.getElementById('qk-values');
+  if (v) v.textContent = 'Resuelve la tabla ICE para ver cómo cambia Q desde el inicio hasta el equilibrio.';
+}
+function renderQKGraph() {
+  var cv = document.getElementById('qk-chart');
+  if (!cv || !qkData || !cv.getContext) return;
+  var dpr = window.devicePixelRatio || 1;
+  var W = cv.clientWidth, H = cv.clientHeight;
+  if (W <= 0 || H <= 0) return;
+  cv.width = Math.round(W * dpr);
+  cv.height = Math.round(H * dpr);
+  var ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  var padL = 58, padR = 16, padT = 18, padB = 38;
+  var pw = W - padL - padR, ph = H - padT - padB;
+  var K = qkData.K, xiEq = qkData.xiEq, pts = qkData.pts;
+  var logK = Math.log10(K);
+  var logs = [logK];
+  pts.forEach(function (p) { if (p.q > 0 && isFinite(p.q)) logs.push(Math.log10(p.q)); });
+  var lo = Math.min.apply(null, logs), hi = Math.max.apply(null, logs);
+  var ymin = lo - 0.4, ymax = hi + 0.4;
+  if (ymax - ymin < 1) { var midY = (ymin + ymax) / 2; ymin = midY - 0.5; ymax = midY + 0.5; }
+  var xMin = Math.min(0, xiEq), xMax = Math.max(0, xiEq);
+  if (xMax - xMin < 1e-9) { xMin = -0.1; xMax = 0.1; }
+  else { var padX = (xMax - xMin) * 0.06; xMin -= padX; xMax += padX; }
+  function X(xi) { return padL + (xi - xMin) / (xMax - xMin) * pw; }
+  function Y(lq) { return padT + (ymax - lq) / (ymax - ymin) * ph; }
+  function clampLq(q) {
+    if (q === 0) return ymin; /* Q = 0 no tiene logaritmo: se dibuja en el borde inferior */
+    if (!isFinite(q)) return ymax;
+    var lq = Math.log10(q);
+    return Math.max(ymin, Math.min(ymax, lq));
+  }
+  /* Rejilla y etiquetas del eje Y (potencias de 10) */
+  ctx.font = '12px system-ui, sans-serif';
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (var e = Math.ceil(ymin); e <= Math.floor(ymax); e++) {
+    var y = Y(e);
+    ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+    ctx.fillStyle = '#64748b';
+    ctx.fillText('10' + supExp(e), padL - 6, y);
+  }
+  /* Ejes */
+  ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, H - padB); ctx.lineTo(W - padR, H - padB); ctx.stroke();
+  /* Marcas del eje X: 0, ξeq/2, ξeq */
+  ctx.fillStyle = '#64748b'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  var seen = {};
+  [0, xiEq / 2, xiEq].forEach(function (v) {
+    var key = v.toFixed(3);
+    if (seen[key]) return;
+    seen[key] = true;
+    var x = X(v);
+    ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, H - padB); ctx.lineTo(x, H - padB + 5); ctx.stroke();
+    ctx.fillText(fmt(v, 3), x, H - padB + 7);
+  });
+  /* Títulos de ejes */
+  ctx.fillStyle = '#475569'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText('Avance ξ (M)', padL + pw / 2, H - 6);
+  ctx.save(); ctx.translate(14, padT + ph / 2); ctx.rotate(-Math.PI / 2);
+  ctx.fillText('log₁₀ Q', 0, 0); ctx.restore();
+  /* Línea punteada de K (la misma K del simulador) */
+  var yK = Y(logK);
+  ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 2; ctx.setLineDash([7, 5]);
+  ctx.beginPath(); ctx.moveTo(padL, yK); ctx.lineTo(W - padR, yK); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#dc2626'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.fillText('K = ' + fmtPlainSci(K), W - padR - 4, yK - 4);
+  /* Curva Q(ξ) */
+  ctx.strokeStyle = '#4338ca'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  pts.forEach(function (p, i) {
+    var x = X(p.xi), y = Y(clampLq(p.q));
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+  pts.forEach(function (p) {
+    var x = X(p.xi), y = Y(clampLq(p.q));
+    ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2);
+    ctx.fillStyle = '#4338ca'; ctx.fill();
+  });
+  /* Punto inicial */
+  var x0 = X(pts[0].xi), y0 = Y(clampLq(pts[0].q));
+  ctx.font = '12px system-ui, sans-serif'; ctx.fillStyle = '#475569'; ctx.textAlign = 'left';
+  if (y0 - 10 > padT) { ctx.textBaseline = 'bottom'; ctx.fillText('Inicio', x0 + 8, y0 - 6); }
+  else { ctx.textBaseline = 'top'; ctx.fillText('Inicio', x0 + 8, y0 + 8); }
+  /* Punto de equilibrio: Q = K */
+  var xe = X(xiEq), ye = Y(logK);
+  ctx.beginPath(); ctx.arc(xe, ye, 6, 0, Math.PI * 2);
+  ctx.fillStyle = '#f59e0b'; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+  ctx.font = 'bold 12px system-ui, sans-serif';
+  var label = 'Equilibrio: Q = K';
+  var lw = ctx.measureText(label).width;
+  var lx = Math.max(padL + 4, Math.min(xe - lw - 12, W - padR - lw - 4));
+  var ly = Math.max(padT + 16, ye - 26);
+  ctx.fillStyle = 'rgba(255,255,255,.92)';
+  ctx.fillRect(lx - 4, ly - 14, lw + 8, 19);
+  ctx.fillStyle = '#92400e'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(label, lx, ly - 4);
+}
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('resize', function () { if (qkData) renderQKGraph(); });
 }
 
 /* ---- Le Châtelier ---- */
@@ -407,6 +565,25 @@ function answerLC(dir) {
 }
 
 /* ---- Ejercicios ---- */
+/* ---- Récord de ejercicios (localStorage 'qg2-records', id 'equilibrio') ----
+   Se guarda SOLO el mejor puntaje de este juego; los récords de otros
+   juegos del JSON se conservan intactos. */
+function getRecords() {
+  try { var r = JSON.parse(localStorage.getItem('qg2-records') || '{}'); return (r && typeof r === 'object') ? r : {}; }
+  catch (e) { return {}; }
+}
+function loadExRecord() {
+  var r = getRecords();
+  document.getElementById('ex-record').textContent = (typeof r.equilibrio === 'number') ? r.equilibrio : 0;
+}
+function saveExRecord() {
+  var r = getRecords();
+  if (ex.good > (r.equilibrio || 0)) {
+    r.equilibrio = ex.good;
+    try { localStorage.setItem('qg2-records', JSON.stringify(r)); } catch (e) {}
+    document.getElementById('ex-record').textContent = ex.good;
+  }
+}
 var ex = { rxn: 'ammonia', init: [], K: 0, q: 0, dir: 'none', good: 0, tries: 0, streak: 0, active: false };
 
 function randC() { return parseFloat((0.1 + Math.random() * 1.9).toPrecision(2)); }
@@ -436,6 +613,7 @@ function answerEx(dir) {
   document.getElementById('ex-good').textContent = ex.good;
   document.getElementById('ex-tries').textContent = ex.tries;
   document.getElementById('ex-streak').textContent = ex.streak;
+  saveExRecord();
   var cls = ok ? 'good' : 'bad';
   var head = ok ? '<b>¡Correcto!</b> ' : '<b>No es correcto.</b> ';
   var html = '<div class="feedback ' + cls + '">' + head + DIR_TEXT[ex.dir] + '.</div>' +
@@ -458,6 +636,7 @@ function resetExScore() {
 
 renderLC();
 calcQ();
+loadExRecord();
 </script>
 </body>
 </html>

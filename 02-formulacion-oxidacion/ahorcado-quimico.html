@@ -62,6 +62,18 @@
             box-shadow: 0 0 20px rgba(239, 68, 68, 0.3);
         }
 
+        /* Difficulty selector buttons */
+        .diff-btn-ahorcado {
+            background: rgba(13, 17, 23, 0.8);
+            color: #9ca3af;
+            border-color: #30363d;
+        }
+        .diff-btn-ahorcado.active {
+            background: rgba(0, 242, 254, 0.15);
+            color: #00f2fe;
+            border-color: #00f2fe;
+        }
+
         /* Keypad press animation */
         .key-btn {
             transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
@@ -136,6 +148,12 @@
                     <span id="score-display" class="text-yellow-400 font-mono font-bold">0</span>
                 </div>
 
+                <div class="bg-slate-800/80 border border-slate-700/60 rounded-xl px-3 py-1.5 flex items-center gap-2" title="Mejor puntaje">
+                    <i class="fa-solid fa-medal text-amber-400"></i>
+                    <span class="text-gray-400 text-xs hidden sm:inline">RÉCORD:</span>
+                    <span id="record-display" class="text-amber-300 font-mono font-bold">0</span>
+                </div>
+
                 <div class="bg-slate-800/80 border border-slate-700/60 rounded-xl px-3 py-1.5 flex items-center gap-2">
                     <i class="fa-solid fa-fire text-orange-500"></i>
                     <span class="text-gray-400 text-xs hidden sm:inline">RACHA:</span>
@@ -169,6 +187,16 @@
                 </span>
                 <div class="flex items-center gap-1 text-red-400 text-sm font-bold" id="lives-container">
                     <!-- Heart icons populated dynamically -->
+                </div>
+            </div>
+
+            <!-- Selector de dificultad -->
+            <div class="w-full flex items-center gap-2 mb-3">
+                <span class="text-[11px] text-gray-400 font-semibold whitespace-nowrap">Dificultad:</span>
+                <div class="grid grid-cols-3 gap-1.5 flex-1" id="difficulty-selector">
+                    <button type="button" data-diff="facil" class="diff-btn-ahorcado px-2 py-1.5 rounded-lg border text-xs font-bold transition">😊 Fácil · 8</button>
+                    <button type="button" data-diff="normal" class="diff-btn-ahorcado px-2 py-1.5 rounded-lg border text-xs font-bold transition">😐 Normal · 6</button>
+                    <button type="button" data-diff="dificil" class="diff-btn-ahorcado px-2 py-1.5 rounded-lg border text-xs font-bold transition">😈 Difícil · 4</button>
                 </div>
             </div>
 
@@ -757,6 +785,223 @@
                 hint: "Mineral principal de los huesos y dientes.",
                 states: { Ca: "+2", P: "+5", O: "-2" },
                 explanation: "3 Ca²⁺ (+6). Los 2 grupos fosfato PO4³⁻ tienen P=+5 y O=-2."
+            },
+            {
+                name: "Óxido de zinc",
+                formula: "ZnO",
+                hint: "Óxido blanco usado en pomadas y protectores solares.",
+                states: { Zn: "+2", O: "-2" },
+                explanation: "El Zinc actúa con +2 y el Oxígeno con -2, por lo que la fórmula es ZnO."
+            },
+            {
+                name: "Óxido de hierro(III)",
+                formula: "Fe2O3",
+                hint: "Óxido rojizo, principal componente de la herrumbre.",
+                states: { Fe: "+3", O: "-2" },
+                explanation: "3 Oxígenos (-6) requieren 2 Hierros (+6), por lo que Fe = +3."
+            },
+            {
+                name: "Óxido de aluminio",
+                formula: "Al2O3",
+                hint: "Óxido que forma la alúmina, muy duro.",
+                states: { Al: "+3", O: "-2" },
+                explanation: "3 Oxígenos (-6) requieren 2 Aluminios (+6), por lo que Al = +3."
+            },
+            {
+                name: "Óxido de cobre(II)",
+                formula: "CuO",
+                hint: "Óxido negro de cobre.",
+                states: { Cu: "+2", O: "-2" },
+                explanation: "El Oxígeno (-2) balancea al Cobre (+2)."
+            },
+            {
+                name: "Óxido de magnesio",
+                formula: "MgO",
+                hint: "Óxido blanco usado como antiácido.",
+                states: { Mg: "+2", O: "-2" },
+                explanation: "El Magnesio (+2) se combina con el Oxígeno (-2)."
+            },
+            {
+                name: "Óxido de calcio",
+                formula: "CaO",
+                hint: "Cal viva, usada en construcción.",
+                states: { Ca: "+2", O: "-2" },
+                explanation: "El Calcio (+2) se combina con el Oxígeno (-2)."
+            },
+            {
+                name: "Ácido fluorhídrico",
+                formula: "HF",
+                hint: "Ácido que ataca el vidrio.",
+                states: { H: "+1", F: "-1" },
+                explanation: "Hidrógeno (+1) con Flúor haluro (-1)."
+            },
+            {
+                name: "Ácido bromhídrico",
+                formula: "HBr",
+                hint: "Ácido fuerte de bromo.",
+                states: { H: "+1", Br: "-1" },
+                explanation: "Hidrógeno (+1) con Bromo haluro (-1)."
+            },
+            {
+                name: "Ácido carbónico",
+                formula: "H2CO3",
+                hint: "Ácido débil del agua con gas.",
+                states: { H: "+1", C: "+4", O: "-2" },
+                explanation: "2 H (+2) + 3 O (-6) = -4. El Carbono vale +4."
+            },
+            {
+                name: "Ácido fosfórico",
+                formula: "H3PO4",
+                hint: "Ácido de los refrescos de cola.",
+                states: { H: "+1", P: "+5", O: "-2" },
+                explanation: "3 H (+3) + 4 O (-8) = -5. El Fósforo vale +5."
+            },
+            {
+                name: "Ácido sulfuroso",
+                formula: "H2SO3",
+                hint: "Ácido débil del dióxido de azufre.",
+                states: { H: "+1", S: "+4", O: "-2" },
+                explanation: "2 H (+2) + 3 O (-6) = -4. El Azufre vale +4."
+            },
+            {
+                name: "Cloruro de calcio",
+                formula: "CaCl2",
+                hint: "Sal usada para derretir hielo y en quesos.",
+                states: { Ca: "+2", Cl: "-1" },
+                explanation: "2 Cloros (-2) balancean al Calcio (+2)."
+            },
+            {
+                name: "Cloruro de magnesio",
+                formula: "MgCl2",
+                hint: "Sal del agua de mar, usada como suplemento.",
+                states: { Mg: "+2", Cl: "-1" },
+                explanation: "2 Cloros (-2) balancean al Magnesio (+2)."
+            },
+            {
+                name: "Cloruro de potasio",
+                formula: "KCl",
+                hint: "Sal sustituto de la sal común.",
+                states: { K: "+1", Cl: "-1" },
+                explanation: "Potasio (+1) con Cloro (-1)."
+            },
+            {
+                name: "Cloruro de aluminio",
+                formula: "AlCl3",
+                hint: "Cloruro usado como catalizador.",
+                states: { Al: "+3", Cl: "-1" },
+                explanation: "3 Cloros (-3) balancean al Aluminio (+3)."
+            },
+            {
+                name: "Yoduro de potasio",
+                formula: "KI",
+                hint: "Sal usada en pastillas de yodo.",
+                states: { K: "+1", I: "-1" },
+                explanation: "Potasio (+1) con Yodo (-1)."
+            },
+            {
+                name: "Bromuro de potasio",
+                formula: "KBr",
+                hint: "Sal usada en fotografía antigua.",
+                states: { K: "+1", Br: "-1" },
+                explanation: "Potasio (+1) con Bromo (-1)."
+            },
+            {
+                name: "Sulfato de cobre(II)",
+                formula: "CuSO4",
+                hint: "Sal azul, vitriolo azul.",
+                states: { Cu: "+2", S: "+6", O: "-2" },
+                explanation: "El anión sulfato (SO4²⁻) tiene carga -2, por lo que Cu = +2 y S = +6."
+            },
+            {
+                name: "Sulfato de zinc",
+                formula: "ZnSO4",
+                hint: "Sal de zinc usada en fertilizantes.",
+                states: { Zn: "+2", S: "+6", O: "-2" },
+                explanation: "El anión sulfato vale -2, por lo que Zn = +2 y S = +6."
+            },
+            {
+                name: "Sulfato de hierro(II)",
+                formula: "FeSO4",
+                hint: "Sal verde, vitriolo verde.",
+                states: { Fe: "+2", S: "+6", O: "-2" },
+                explanation: "El anión sulfato vale -2, por lo que Fe = +2 y S = +6."
+            },
+            {
+                name: "Sulfato de aluminio",
+                formula: "Al2(SO4)3",
+                hint: "Sal usada para purificar agua.",
+                states: { Al: "+3", S: "+6", O: "-2" },
+                explanation: "3 grupos sulfato (-6) requieren 2 Aluminios (+6), por lo que Al = +3 y S = +6."
+            },
+            {
+                name: "Carbonato de calcio",
+                formula: "CaCO3",
+                hint: "Mármol, caliza y conchas marinas.",
+                states: { Ca: "+2", C: "+4", O: "-2" },
+                explanation: "El anión carbonato (CO3²⁻) vale -2, por lo que Ca = +2 y C = +4."
+            },
+            {
+                name: "Bicarbonato de sodio",
+                formula: "NaHCO3",
+                hint: "Polvo para hornear y antiácido.",
+                states: { Na: "+1", H: "+1", C: "+4", O: "-2" },
+                explanation: "Na (+1) + H (+1) + C (+4) + 3 O (-6) = 0."
+            },
+            {
+                name: "Nitrato de plata",
+                formula: "AgNO3",
+                hint: "Sal de plata usada en fotografía y medicina.",
+                states: { Ag: "+1", N: "+5", O: "-2" },
+                explanation: "El grupo nitrato (NO3⁻) vale -1, por lo que Ag = +1 y N = +5."
+            },
+            {
+                name: "Nitrato de sodio",
+                formula: "NaNO3",
+                hint: "Salitre de Chile, fertilizante.",
+                states: { Na: "+1", N: "+5", O: "-2" },
+                explanation: "El grupo nitrato vale -1, por lo que Na = +1 y N = +5."
+            },
+            {
+                name: "Hidróxido de potasio",
+                formula: "KOH",
+                hint: "Potasa cáustica.",
+                states: { K: "+1", O: "-2", H: "+1" },
+                explanation: "El ion hidróxido (OH⁻) vale -1, por lo que K = +1."
+            },
+            {
+                name: "Hidróxido de calcio",
+                formula: "Ca(OH)2",
+                hint: "Cal apagada, usada en construcción.",
+                states: { Ca: "+2", O: "-2", H: "+1" },
+                explanation: "2 grupos hidróxido (-2) balancean al Calcio (+2)."
+            },
+            {
+                name: "Sulfuro de zinc",
+                formula: "ZnS",
+                hint: "Mineral blenda, fosforescente.",
+                states: { Zn: "+2", S: "-2" },
+                explanation: "En sulfuros el Azufre actúa con -2, por lo que Zn = +2."
+            },
+            {
+                name: "Clorato de potasio",
+                formula: "KClO3",
+                hint: "Oxisal usada en cerillos y pirotecnia.",
+                states: { K: "+1", Cl: "+5", O: "-2" },
+                explanation: "K (+1) + 3 O (-6) = -5. El Cloro actúa con +5."
+            },
+            {
+                name: "Dicromato de potasio",
+                formula: "K2Cr2O7",
+                hint: "Oxidante naranja, peligroso.",
+                states: { K: "+1", Cr: "+6", O: "-2" },
+                explanation: "2 K (+2) + 7 O (-14) = -12. Los 2 Cromos suman +12, por lo que Cr = +6."
+            },
+            {
+                name: "Peróxido de hidrógeno",
+                formula: "H2O2",
+                hint: "Agua oxigenada.",
+                states: { H: "+1", O: "-1" },
+                explanation: "En los peróxidos el Oxígeno actúa con -1, no con -2. 2 H (+2) + 2 O (-2) = 0."
             }
         ];
 
@@ -786,6 +1031,47 @@
             "Ca3(PO4)2 + SiO2 + C = CaSiO3 + P4 + CO"
         ];
 
+        // Dificultad: Fácil 8 intentos, Normal 6, Difícil 4
+        const DIFFICULTY = {
+            facil:   { label: 'Fácil',   attempts: 8 },
+            normal:  { label: 'Normal',  attempts: 6 },
+            dificil: { label: 'Difícil', attempts: 4 }
+        };
+
+        // Orden de palabras mezclado en cada partida
+        let playOrder = [];
+        function shuffleOrder() {
+            playOrder = MOLECULES_DATABASE.map((_, i) => i);
+            for (let i = playOrder.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [playOrder[i], playOrder[j]] = [playOrder[j], playOrder[i]];
+            }
+        }
+
+        // Récords qg2-records: mejor puntaje del Ahorcado (no toca otros juegos)
+        function qg2GetRecord() {
+            try { return (JSON.parse(localStorage.getItem('qg2-records') || '{}')).ahorcado || 0; } catch (e) { return 0; }
+        }
+        function qg2SaveRecord(score) {
+            try {
+                const recs = JSON.parse(localStorage.getItem('qg2-records') || '{}');
+                if (!recs.ahorcado || score > recs.ahorcado) {
+                    recs.ahorcado = score;
+                    localStorage.setItem('qg2-records', JSON.stringify(recs));
+                }
+                return recs.ahorcado || 0;
+            } catch (e) { return score; }
+        }
+
+        // Sonido global qg2-sonido ('off' silencia)
+        function qg2SoundOn() {
+            try { return localStorage.getItem('qg2-sonido') !== 'off'; } catch (e) { return true; }
+        }
+        function updateSoundIcon() {
+            const icon = document.getElementById('sound-icon');
+            if (icon) icon.className = gameState.soundEnabled ? 'fa-solid fa-volume-high' : 'fa-solid fa-volume-xmark text-red-400';
+        }
+
         let gameState = {
             currentIndex: 0,
             currentMolecule: null,
@@ -796,7 +1082,8 @@
             streak: 0,
             phase: 1, // 1: Formula Guessing, 2: Oxidation States
             userOxidationInputs: {},
-            soundEnabled: true,
+            difficulty: 'normal',
+            soundEnabled: qg2SoundOn(),
             hintUsed: false
         };
 
@@ -857,8 +1144,20 @@
             
             document.getElementById('btn-sound').addEventListener('click', () => {
                 gameState.soundEnabled = !gameState.soundEnabled;
-                const icon = document.getElementById('sound-icon');
-                icon.className = gameState.soundEnabled ? 'fa-solid fa-volume-high' : 'fa-solid fa-volume-xmark text-red-400';
+                try { localStorage.setItem('qg2-sonido', gameState.soundEnabled ? 'on' : 'off'); } catch (e) {}
+                updateSoundIcon();
+            });
+
+            document.querySelectorAll('#difficulty-selector .diff-btn-ahorcado').forEach(btn => {
+                btn.addEventListener('click', () => setDifficulty(btn.dataset.diff));
+            });
+
+            // Contrato qg2-sonido: el interruptor global del hub silencia este juego
+            window.addEventListener('storage', (e) => {
+                if (e.key === 'qg2-sonido') {
+                    gameState.soundEnabled = e.newValue !== 'off';
+                    updateSoundIcon();
+                }
             });
 
             // Keyboard physical input listener
@@ -875,24 +1174,51 @@
             gameState.currentIndex = 0;
             gameState.score = 0;
             gameState.streak = 0;
+            gameState.maxAttempts = DIFFICULTY[gameState.difficulty].attempts;
+            shuffleOrder();
             updateStats();
             loadMolecule(gameState.currentIndex);
             populateReactionsModal();
+            updateDifficultyButtons();
+            updateSoundIcon();
+            updateRecordDisplay();
         }
 
         function updateStats() {
             document.getElementById('score-display').textContent = gameState.score;
             document.getElementById('streak-display').textContent = gameState.streak;
             document.getElementById('progress-display').textContent = `${gameState.currentIndex + 1}/${MOLECULES_DATABASE.length}`;
+            updateRecordDisplay();
+        }
+
+        function updateRecordDisplay() {
+            const el = document.getElementById('record-display');
+            if (el) el.textContent = Math.max(qg2GetRecord(), gameState.score);
+        }
+
+        function updateDifficultyButtons() {
+            document.querySelectorAll('#difficulty-selector .diff-btn-ahorcado').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.diff === gameState.difficulty);
+            });
+        }
+
+        function setDifficulty(diff) {
+            gameState.difficulty = diff;
+            gameState.maxAttempts = DIFFICULTY[diff].attempts;
+            gameState.wrongAttempts = 0;
+            updateDifficultyButtons();
+            renderHangman();
+            renderLives();
         }
 
         function loadMolecule(index) {
             if (index >= MOLECULES_DATABASE.length) {
-                index = 0; // Loop back
+                shuffleOrder(); // Nueva vuelta con orden mezclado
+                index = 0;
                 gameState.currentIndex = 0;
             }
 
-            gameState.currentMolecule = MOLECULES_DATABASE[index];
+            gameState.currentMolecule = MOLECULES_DATABASE[playOrder[index]];
             gameState.guessedLetters.clear();
             gameState.wrongAttempts = 0;
             gameState.phase = 1;
@@ -1162,6 +1488,7 @@
                 // Victory phase completed
                 gameState.score += 50;
                 gameState.streak += 1;
+                qg2SaveRecord(gameState.score);
                 updateStats();
                 showVictoryModal();
             } else {
@@ -1173,6 +1500,7 @@
         function triggerGameOver(reasonText) {
             playTone('wrong');
             gameState.streak = 0; // Reset streak on error
+            qg2SaveRecord(gameState.score);
             updateStats();
 
             const molecule = gameState.currentMolecule;

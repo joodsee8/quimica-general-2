@@ -46,6 +46,17 @@
             backdrop-filter: blur(12px);
             border: 1px solid rgba(56, 189, 248, 0.2);
         }
+        .diff-btn {
+            background: rgba(15, 23, 42, 0.8);
+            color: #94a3b8;
+            border-color: rgba(56, 189, 248, 0.25);
+        }
+        .diff-btn.active {
+            background: rgba(8, 145, 178, 0.35);
+            color: #67e8f9;
+            border-color: #22d3ee;
+            box-shadow: 0 0 12px rgba(34, 211, 238, 0.35);
+        }
     </style>
 </head>
 <body class="min-h-screen w-full flex flex-col items-center justify-between p-2 sm:p-4 relative">
@@ -89,6 +100,15 @@
                 Dispara electrones [e⁻] a los iones
             </div>
         </div>
+
+        <!-- Level Progress & Record -->
+        <div class="glass-panel rounded-lg sm:rounded-xl py-1.5 px-3 flex items-center gap-3 border-cyan-500/30">
+            <span id="levelProgressText" class="text-[10px] sm:text-xs text-slate-300 font-mono whitespace-nowrap">Nivel 1 · 0/5 aciertos para subir</span>
+            <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
+                <div id="levelProgressBar" class="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <span id="recordDisplay" class="text-[10px] sm:text-xs text-yellow-300 font-mono whitespace-nowrap">🏆 Récord: 0</span>
+        </div>
     </header>
 
     <!-- Main Game Canvas Container -->
@@ -114,6 +134,15 @@
                     <p>• <strong>Arrastra en pantalla o botones ◄ ►</strong>: Mover Cañón</p>
                     <p>• <strong>Toca pantalla o botón⚡</strong>: Disparar (e⁻)</p>
                     <p>• <strong>[A]/[D] o Flechas + Espacio</strong> en teclado</p>
+                </div>
+                <div class="w-full">
+                    <p class="text-[11px] sm:text-xs text-slate-400 mb-1.5 text-left font-semibold">🎚️ DIFICULTAD:</p>
+                    <div class="grid grid-cols-3 gap-2" id="difficultySelector">
+                        <button type="button" data-diff="facil" class="diff-btn py-2 px-1 rounded-xl border text-xs sm:text-sm font-bold transition active:scale-95">😊 Fácil<br><span class="text-[10px] font-normal opacity-80">5 ❤️ · lento</span></button>
+                        <button type="button" data-diff="normal" class="diff-btn py-2 px-1 rounded-xl border text-xs sm:text-sm font-bold transition active:scale-95">😐 Normal<br><span class="text-[10px] font-normal opacity-80">3 ❤️ · medio</span></button>
+                        <button type="button" data-diff="dificil" class="diff-btn py-2 px-1 rounded-xl border text-xs sm:text-sm font-bold transition active:scale-95">😈 Difícil<br><span class="text-[10px] font-normal opacity-80">2 ❤️ · rápido</span></button>
+                    </div>
+                    <p id="recordLine" class="text-[11px] sm:text-xs text-yellow-300 font-mono mt-2">🏆 Récord: 0 pts</p>
                 </div>
                 <button id="btnStart" class="mt-1 w-full py-3 sm:py-3.5 px-6 rounded-xl font-orbitron font-bold text-base sm:text-lg bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 shadow-lg shadow-cyan-500/30 transition transform active:scale-95">
                     ¡INICIAR JUEGO!
@@ -142,7 +171,11 @@
         class SoundFX {
             constructor() {
                 this.ctx = null;
+                // Contrato qg2-sonido: 'off' silencia todo el audio del juego
+                this.muted = false;
+                try { this.muted = localStorage.getItem('qg2-sonido') === 'off'; } catch (e) {}
             }
+            setMuted(m) { this.muted = !!m; }
             init() {
                 if (!this.ctx) {
                     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -155,7 +188,7 @@
                 }
             }
             playLaser() {
-                if (!this.ctx) return;
+                if (!this.ctx || this.muted) return;
                 try {
                     const osc = this.ctx.createOscillator();
                     const gain = this.ctx.createGain();
@@ -176,7 +209,7 @@
                 }
             }
             playLaser() {
-                if (!this.ctx) return;
+                if (!this.ctx || this.muted) return;
                 const osc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
                 osc.type = 'sawtooth';
@@ -190,7 +223,7 @@
                 osc.stop(this.ctx.currentTime + 0.12);
             }
             playHit() {
-                if (!this.ctx) return;
+                if (!this.ctx || this.muted) return;
                 const osc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
                 osc.type = 'sine';
@@ -204,7 +237,7 @@
                 osc.stop(this.ctx.currentTime + 0.08);
             }
             playSuccess() {
-                if (!this.ctx) return;
+                if (!this.ctx || this.muted) return;
                 const notes = [440, 554.37, 659.25, 880];
                 notes.forEach((freq, idx) => {
                     const osc = this.ctx.createOscillator();
@@ -220,7 +253,7 @@
                 });
             }
             playExplosion() {
-                if (!this.ctx) return;
+                if (!this.ctx || this.muted) return;
                 const osc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
                 osc.type = 'square';
@@ -266,6 +299,33 @@
         let lastTime = 0;
         let spawnTimer = 0;
         let spawnInterval = 2500; // ms
+
+        // Dificultad: cambia vidas, velocidad y frecuencia de aparición de iones,
+        // y cuántos aciertos (iones neutralizados) hacen falta para subir de nivel
+        const DIFFICULTY = {
+            facil:   { label: 'Fácil',   lives: 5, spawn: 3000, speedMul: 0.8, hitsToLevel: 6 },
+            normal:  { label: 'Normal',  lives: 3, spawn: 2500, speedMul: 1.0, hitsToLevel: 5 },
+            dificil: { label: 'Difícil', lives: 2, spawn: 1800, speedMul: 1.3, hitsToLevel: 4 }
+        };
+        let difficulty = 'normal';
+        let maxLives = DIFFICULTY.normal.lives;
+        let hitsThisLevel = 0;
+        let hitsNeeded = DIFFICULTY.normal.hitsToLevel;
+
+        // Récords qg2-records: mejor puntaje del Cañón (no toca récords de otros juegos)
+        let bestScore = 0;
+        try { bestScore = (JSON.parse(localStorage.getItem('qg2-records') || '{}')).canon || 0; } catch (e) {}
+        function qg2SaveRecord(score) {
+            try {
+                const recs = JSON.parse(localStorage.getItem('qg2-records') || '{}');
+                if (!recs.canon || score > recs.canon) {
+                    recs.canon = score;
+                    localStorage.setItem('qg2-records', JSON.stringify(recs));
+                }
+                bestScore = recs.canon || 0;
+            } catch (e) {}
+            return bestScore;
+        }
         let scaleFactor = 1; // Responsive sizing multiplier
 
         // Cannon & Controls
@@ -408,8 +468,8 @@
             const radius = (24 + (template.charge * 2)) * scaleFactor;
             const x = radius + Math.random() * (rect.width - radius * 2);
             
-            // Speed increases slightly with level and adapts to viewport
-            const speed = (35 + (level * 8) + Math.random() * 18) * scaleFactor;
+            // Speed increases slightly with level and adapts to viewport and difficulty
+            const speed = (35 + (level * 8) + Math.random() * 18) * scaleFactor * DIFFICULTY[difficulty].speedMul;
 
             ions.push({
                 x: x,
@@ -451,12 +511,19 @@
         function updateHUD() {
             document.getElementById('scoreDisplay').innerText = score;
             document.getElementById('levelDisplay').innerText = level;
-            
+
             let hearts = '';
-            for (let i = 0; i < 3; i++) {
+            for (let i = 0; i < maxLives; i++) {
                 hearts += i < lives ? '❤️' : '🖤';
             }
             document.getElementById('livesContainer').innerText = hearts;
+
+            const progressText = document.getElementById('levelProgressText');
+            const progressBar = document.getElementById('levelProgressBar');
+            const recordEl = document.getElementById('recordDisplay');
+            if (progressText) progressText.innerText = `Nivel ${level} · ${hitsThisLevel}/${hitsNeeded} aciertos para subir`;
+            if (progressBar) progressBar.style.width = `${Math.round((hitsThisLevel / hitsNeeded) * 100)}%`;
+            if (recordEl) recordEl.innerText = `🏆 Récord: ${Math.max(bestScore, score)}`;
         }
 
         function update(dt) {
@@ -544,12 +611,18 @@
                             ion.stabilized = true;
                             score += 100 * ion.initialCharge;
                             sfx.playSuccess();
-                            updateHUD();
 
-                            if (score >= level * 1000) {
+                            // Progresión de niveles: cada cierto número de aciertos se sube de nivel
+                            hitsThisLevel++;
+                            if (hitsThisLevel >= hitsNeeded) {
                                 level++;
-                                updateHUD();
+                                hitsThisLevel = 0;
+                                const bonus = 100 * level;
+                                score += bonus;
+                                if (spawnInterval > 900) spawnInterval = Math.max(900, spawnInterval - 150);
+                                document.getElementById('equationDisplay').innerHTML = `🚀 <span class="text-cyan-300 font-black">¡NIVEL ${level}!</span> <span class="text-xs text-slate-300">Los iones caen más rápido · +${bonus} pts de bono</span>`;
                             }
+                            updateHUD();
                         } else if (ion.currentCharge < 0) {
                             sfx.playExplosion();
                             createExplosion(ion.x, ion.y, '#ef4444', 30);
@@ -724,10 +797,14 @@
         }
 
         function startGame() {
+            const diff = DIFFICULTY[difficulty];
             score = 0;
-            lives = 3;
+            lives = diff.lives;
+            maxLives = diff.lives;
             level = 1;
-            spawnInterval = 2500;
+            hitsThisLevel = 0;
+            hitsNeeded = diff.hitsToLevel;
+            spawnInterval = diff.spawn;
             ions = [];
             bullets = [];
             particles = [];
@@ -740,9 +817,13 @@
             gameState = 'GAMEOVER';
             document.getElementById('modalTitle').innerText = '¡JUEGO TERMINADO!';
             document.getElementById('modalTitle').className = 'font-orbitron text-2xl sm:text-3xl font-bold text-red-400 neon-text-red';
+            const prevBest = bestScore;
+            const record = qg2SaveRecord(score);
+            const isRecord = score > prevBest && score > 0;
             document.getElementById('modalDescription').innerHTML = `
-                Lograste neutralizar especies químicas acumulando <strong class="text-yellow-400 text-lg">${score} Puntos</strong>.<br><br>
-                💡 <em>Recuerda: En las reacciones de reducción, la adición de electrones disminuye la carga positiva del ion hasta alcanzar su estado elemental (0).</em>
+                Lograste neutralizar especies químicas acumulando <strong class="text-yellow-400 text-lg">${score} Puntos</strong>.<br>
+                ${isRecord ? '🏆 <strong class="text-yellow-300">¡Nuevo récord personal!</strong><br>' : `🏆 Récord personal: <strong class="text-yellow-300">${record} pts</strong><br>`}
+                <br>💡 <em>Recuerda: En las reacciones de reducción, la adición de electrones disminuye la carga positiva del ion hasta alcanzar su estado elemental (0).</em>
             `;
             document.getElementById('btnStart').innerText = 'REINTENTAR';
             document.getElementById('modalOverlay').classList.remove('hidden');
@@ -774,8 +855,30 @@
             document.getElementById('modalOverlay').classList.remove('hidden');
         });
 
+        // Selector de dificultad
+        function refreshDifficultyButtons() {
+            document.querySelectorAll('#difficultySelector .diff-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.diff === difficulty);
+            });
+            const recLine = document.getElementById('recordLine');
+            if (recLine) recLine.innerText = `🏆 Récord: ${Math.max(bestScore, score)} pts`;
+        }
+        document.querySelectorAll('#difficultySelector .diff-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                difficulty = btn.dataset.diff;
+                refreshDifficultyButtons();
+            });
+        });
+        refreshDifficultyButtons();
+
+        // Contrato qg2-sonido: silenciar si el interruptor global está en 'off'
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'qg2-sonido') sfx.setMuted(e.newValue === 'off');
+        });
+
         // Start animation frame loop on window load
         window.onload = function () {
+            refreshDifficultyButtons();
             requestAnimationFrame(gameLoop);
         };
     </script>

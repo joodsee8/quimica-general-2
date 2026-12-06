@@ -130,6 +130,7 @@
         <div id="puzzleBody"></div>
         <div id="feedbackMsg"></div>
         <button class="puzzle-btn" id="puzzleSubmit">RESPONDER / DESBLOQUEAR</button>
+        <button class="puzzle-btn" id="puzzleHint" style="background:#332200; border-color:#ffcc00; color:#ffcc00; margin-top:5px;">💡 PISTA (-50 pts) · Quedan 3</button>
         <button class="puzzle-btn" id="puzzleClose" style="background:#440000; border-color:#ff3333; color:#ff3333; margin-top:5px;">CANCELAR / HUIR</button>
     </div>
 </div>
@@ -149,6 +150,7 @@ const puzzleBody = document.getElementById('puzzleBody');
 const feedbackMsg = document.getElementById('feedbackMsg');
 const puzzleSubmit = document.getElementById('puzzleSubmit');
 const puzzleClose = document.getElementById('puzzleClose');
+const puzzleHintBtn = document.getElementById('puzzleHint');
 
 // --- TAMAÑO CANVAS DENTRO DEL LÍMITE ---
 const GAME_WIDTH = 800;
@@ -182,7 +184,7 @@ function initAudio() {
 }
 
 function playSound(type) {
-    if (!audioCtx) return;
+    if (soundOff || !audioCtx) return;
     try {
         const now = audioCtx.currentTime;
         const osc = audioCtx.createOscillator();
@@ -243,8 +245,29 @@ function startDrone() {
     filter.connect(droneGain);
     droneGain.connect(audioCtx.destination);
     
-    droneGain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+    droneGain.gain.setValueAtTime(soundOff ? 0 : 0.05, audioCtx.currentTime);
     osc.start();
+}
+
+// --- Preferencia global de sonido ('qg2-sonido') y récords ('qg2-records') ---
+let soundOff = false;
+function applyGlobalSoundPref() {
+    try { soundOff = localStorage.getItem('qg2-sonido') === 'off'; } catch(e) { soundOff = false; }
+    if (droneGain && audioCtx) droneGain.gain.setValueAtTime(soundOff ? 0 : 0.05, audioCtx.currentTime);
+}
+window.addEventListener('storage', (e) => { if (e.key === 'qg2-sonido') applyGlobalSoundPref(); });
+applyGlobalSoundPref();
+
+function qg2SaveBestRecord(gameId, sc) {
+    try {
+        const recs = JSON.parse(localStorage.getItem('qg2-records') || '{}');
+        const prev = typeof recs[gameId] === 'number' ? recs[gameId] : 0;
+        if (sc > prev) { recs[gameId] = sc; localStorage.setItem('qg2-records', JSON.stringify(recs)); return sc; }
+        return prev;
+    } catch(e) { return sc; }
+}
+function qg2GetBestRecord(gameId) {
+    try { const recs = JSON.parse(localStorage.getItem('qg2-records') || '{}'); return typeof recs[gameId] === 'number' ? recs[gameId] : null; } catch(e) { return null; }
 }
 
 // ============================================================================
@@ -254,6 +277,18 @@ let gameState = 'START'; // START, PLAYING, PUZZLE, GAMEOVER, WIN
 let timer = 900; // 15 Minutos en segundos
 let sanity = 100; // 0 - 100%
 let activePuzzleObj = null;
+
+// Dificultad: duración del temporizador y castigo por error
+const DIFFICULTY = {
+    facil:   { label: 'FÁCIL',   time: 1200, sanityPenalty: 10, timePenalty: 15 },
+    normal:  { label: 'NORMAL',  time: 900,  sanityPenalty: 15, timePenalty: 30 },
+    dificil: { label: 'DIFÍCIL', time: 600,  sanityPenalty: 20, timePenalty: 45 }
+};
+let difficulty = 'normal';
+let score = 1000;   // 1000 base + 200 por acertijo resuelto + tiempo y cordura al ganar − 50 por pista
+let hintsLeft = 3;  // 3 pistas por partida
+let finalScore = 0;
+let bestScore = null;
 
 const player = {
     x: 400,
@@ -511,6 +546,18 @@ function interact() {
     }
 }
 
+function updateHintButton() {
+    if (!activePuzzleObj || activePuzzleObj.type !== 'quiz') {
+        puzzleHintBtn.style.display = 'none';
+        return;
+    }
+    puzzleHintBtn.style.display = 'block';
+    puzzleHintBtn.innerText = hintsLeft > 0
+        ? `💡 PISTA (-50 pts) · Quedan ${hintsLeft}`
+        : '💡 SIN PISTAS';
+    puzzleHintBtn.style.opacity = hintsLeft > 0 ? '1' : '0.45';
+}
+
 function openPuzzle(puzzleObj) {
     activePuzzleObj = puzzleObj;
     gameState = 'PUZZLE';
@@ -519,6 +566,7 @@ function openPuzzle(puzzleObj) {
     feedbackMsg.innerText = '';
     feedbackMsg.style.color = '#00ff66';
     overlay.style.display = 'block';
+    updateHintButton();
 }
 
 puzzleClose.addEventListener('click', () => {
@@ -527,13 +575,29 @@ puzzleClose.addEventListener('click', () => {
     gameState = 'PLAYING';
 });
 
+puzzleHintBtn.addEventListener('click', () => {
+    if (gameState !== 'PUZZLE' || !activePuzzleObj || activePuzzleObj.type !== 'quiz') return;
+    if (hintsLeft <= 0) {
+        feedbackMsg.style.color = '#ff3333';
+        feedbackMsg.innerText = 'Ya no te quedan pistas en esta partida.';
+        return;
+    }
+    hintsLeft--;
+    score = Math.max(0, score - 50);
+    playSound('click');
+    feedbackMsg.style.color = '#ffcc00';
+    feedbackMsg.innerText = '💡 PISTA: ' + (activePuzzleObj.hint || 'Revisa los estados de oxidación de cada elemento.');
+    updateHintButton();
+});
+
 puzzleSubmit.addEventListener('click', () => {
     if (!activePuzzleObj) return;
 
     if (activePuzzleObj.validate()) {
         playSound('success');
+        score += 200;
         feedbackMsg.style.color = '#00ff66';
-        feedbackMsg.innerText = '¡DESAFÍO COMPLETADO! CÓDIGO ACEPTADO.';
+        feedbackMsg.innerText = '¡DESAFÍO COMPLETADO! CÓDIGO ACEPTADO. (+200 pts)';
         activePuzzleObj.solved = true;
         
         setTimeout(() => {
@@ -541,14 +605,17 @@ puzzleSubmit.addEventListener('click', () => {
             gameState = 'PLAYING';
             if (activePuzzleObj.id === 'p_final') {
                 gameState = 'WIN';
+                finalScore = Math.max(0, score + Math.floor(timer) + Math.floor(sanity));
+                bestScore = qg2SaveBestRecord('asylum-eo', finalScore);
             }
         }, 1200);
     } else {
         playSound('error');
-        sanity -= 15;
-        timer -= 30; // Penalización de tiempo
+        const cfg = DIFFICULTY[difficulty];
+        sanity -= cfg.sanityPenalty;
+        timer -= cfg.timePenalty; // Penalización de tiempo
         feedbackMsg.style.color = '#ff3333';
-        feedbackMsg.innerText = `¡ERROR QUÍMICO! ${activePuzzleObj.hint} (-15% Cordura, -30s Tiempo)`;
+        feedbackMsg.innerText = `¡ERROR QUÍMICO! ${activePuzzleObj.hint} (-${cfg.sanityPenalty}% Cordura, -${cfg.timePenalty}s Tiempo)`;
     }
 });
 
@@ -778,6 +845,14 @@ function renderHUD() {
     // Habitación actual
     ctx.fillStyle = '#ffffff';
     ctx.fillText(`SALA: ${rooms[player.room].name}`, 430, 25);
+
+    // Franja inferior: puntaje, pistas y dificultad
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+    ctx.fillRect(0, GAME_HEIGHT - 20, GAME_WIDTH, 20);
+    ctx.font = '11px Courier New';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffff55';
+    ctx.fillText(`PUNTOS: ${score}   ·   PISTAS: ${hintsLeft}   ·   DIFICULTAD: ${DIFFICULTY[difficulty].label}`, GAME_WIDTH / 2, GAME_HEIGHT - 6);
 }
 
 function renderStartScreen() {
@@ -801,10 +876,35 @@ function renderStartScreen() {
     ctx.fillStyle = '#888';
     ctx.fillText('Departamento de Química - CUCEI', GAME_WIDTH / 2, 270);
 
+    const bestStart = qg2GetBestRecord('asylum-eo');
+    if (bestStart !== null) {
+        ctx.fillStyle = '#ffcc00';
+        ctx.font = '13px Courier New';
+        ctx.fillText(`🏆 RÉCORD: ${bestStart} pts`, GAME_WIDTH / 2, 300);
+    }
+
     ctx.fillStyle = '#ffff55';
     ctx.font = '14px Courier New';
     ctx.fillText('Usa el Joystick Táctil o WASD/Flechas para moverte.', GAME_WIDTH / 2, 340);
     ctx.fillText('Presiona el Botón ACCIÓN o Tecla E para interactuar.', GAME_WIDTH / 2, 365);
+
+    // Selector de dificultad (Fácil 20 min / Normal 15 min / Difícil 10 min)
+    const pills = [
+        { id: 'facil', label: 'FÁCIL · 20:00', x: 180 },
+        { id: 'normal', label: 'NORMAL · 15:00', x: 330 },
+        { id: 'dificil', label: 'DIFÍCIL · 10:00', x: 480 }
+    ];
+    ctx.font = 'bold 12px Courier New';
+    pills.forEach(p => {
+        const selected = difficulty === p.id;
+        ctx.fillStyle = selected ? '#00ff66' : '#0a2a12';
+        ctx.fillRect(p.x, 385, 140, 30);
+        ctx.strokeStyle = selected ? '#ffffff' : '#00ff66';
+        ctx.lineWidth = selected ? 2 : 1;
+        ctx.strokeRect(p.x, 385, 140, 30);
+        ctx.fillStyle = selected ? '#000' : '#00ff66';
+        ctx.fillText(p.label, p.x + 70, 404);
+    });
 
     ctx.fillStyle = '#00ff66';
     ctx.fillRect(GAME_WIDTH / 2 - 120, 430, 240, 50);
@@ -843,9 +943,14 @@ function renderWinScreen() {
     ctx.font = '15px Courier New';
     ctx.fillText(`Tiempo restante: ${Math.floor(timer)} segundos`, GAME_WIDTH / 2, 240);
     ctx.fillText(`Cordura final: ${Math.floor(sanity)}%`, GAME_WIDTH / 2, 270);
+    ctx.fillText(`Puntaje: ${finalScore} pts (Dificultad: ${DIFFICULTY[difficulty].label})`, GAME_WIDTH / 2, 300);
+    if (bestScore !== null) {
+        ctx.fillStyle = '#ffcc00';
+        ctx.fillText(`🏆 Récord: ${bestScore} pts`, GAME_WIDTH / 2, 325);
+    }
 
     ctx.fillStyle = '#ffff55';
-    ctx.fillText('¡Felicidades! Has demostrado dominio de Redox y Estequiometría.', GAME_WIDTH / 2, 330);
+    ctx.fillText('¡Felicidades! Has demostrado dominio de Redox y Estequiometría.', GAME_WIDTH / 2, 360);
 
     ctx.fillStyle = '#aaa';
     ctx.fillText('CUCEI - Departamento de Química', GAME_WIDTH / 2, 420);
@@ -855,17 +960,33 @@ function renderWinScreen() {
 canvas.addEventListener('click', (e) => {
     const pos = getCanvasCoords(e);
     if (gameState === 'START') {
+        // Selector de dificultad (píldoras dibujadas en la pantalla inicial)
+        const pillDefs = [
+            { id: 'facil', x: 180 }, { id: 'normal', x: 330 }, { id: 'dificil', x: 480 }
+        ];
+        for (const p of pillDefs) {
+            if (pos.x > p.x && pos.x < p.x + 140 && pos.y > 385 && pos.y < 415) {
+                difficulty = p.id;
+                initAudio();
+                playSound('click');
+                return;
+            }
+        }
         if (pos.x > GAME_WIDTH / 2 - 120 && pos.x < GAME_WIDTH / 2 + 120 &&
             pos.y > 430 && pos.y < 480) {
             initAudio();
             startDrone();
             playSound('success');
+            timer = DIFFICULTY[difficulty].time;
             gameState = 'PLAYING';
         }
     } else if (gameState === 'GAMEOVER' || gameState === 'WIN') {
         // Reiniciar
-        timer = 900;
+        timer = DIFFICULTY[difficulty].time;
         sanity = 100;
+        hintsLeft = 3;
+        score = 1000;
+        finalScore = 0;
         player.x = 400;
         player.y = 300;
         player.room = 'Hall';

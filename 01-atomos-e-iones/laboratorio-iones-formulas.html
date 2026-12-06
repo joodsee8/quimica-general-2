@@ -462,7 +462,6 @@
           <span id="quiz-badge-category">Tipo: Formulación Iónica</span>
           <span id="quiz-question-counter">Pregunta 1</span>
         </div>
-
         <!-- Question Prompt -->
         <div class="my-4">
           <h3 id="quiz-question-text" class="text-xl sm:text-2xl font-bold text-slate-800 font-heading">
@@ -498,6 +497,66 @@
               </div>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- Reto de fórmulas aleatorias (10 rondas, +10 por acierto) -->
+      <div class="bg-white rounded-3xl p-6 sm:p-10 shadow-sm border border-slate-200">
+        <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4 mb-5">
+          <div>
+            <span class="text-xs font-black uppercase tracking-wider bg-rose-100 text-rose-800 px-2.5 py-1 rounded-full">
+              Reto puntuado · 10 rondas
+            </span>
+            <h2 class="text-2xl font-bold text-slate-900 font-heading mt-2">Reto de Fórmulas Aleatorias</h2>
+            <p class="text-xs text-slate-500 mt-1">En cada ronda se sortea un catión y un anión. Escribe la fórmula neutra y comprueba. Puedes escribir los subíndices como números normales (CaCl2) o en unicode (CaCl₂).</p>
+          </div>
+          <div class="bg-amber-50 border border-amber-100 rounded-2xl px-4 py-2 text-center">
+            <span class="text-[10px] uppercase font-bold text-amber-600 block">Récord del reto</span>
+            <span class="text-lg font-black text-amber-700" id="reto-best">—</span>
+          </div>
+        </div>
+
+        <p id="reto-status" class="text-sm font-bold text-indigo-700 mb-4">Ronda 1/10 · Puntaje: 0</p>
+
+        <div id="reto-play">
+          <div id="reto-pair" class="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex flex-wrap items-center justify-center gap-3 text-2xl font-mono font-bold text-slate-700">
+            <!-- Par catión + anión sorteado, poblado por JS -->
+          </div>
+          <p class="text-sm text-slate-600 mt-4 mb-2 font-semibold">Escribe la fórmula del compuesto neutro:</p>
+          <div class="flex flex-col sm:flex-row gap-3">
+            <input type="text" id="reto-answer" placeholder="Ej. CaCl2" autocomplete="off" autocapitalize="off" spellcheck="false"
+              onkeydown="if (event.key === 'Enter') checkRetoAnswer()"
+              class="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-base font-mono font-bold text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:outline-none transition">
+            <button id="reto-check-btn" onclick="checkRetoAnswer()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm px-6 py-3 rounded-xl transition shadow-lg shadow-indigo-600/20 flex items-center justify-center space-x-2">
+              <i class="fa-solid fa-check"></i>
+              <span>Comprobar</span>
+            </button>
+          </div>
+
+          <div id="reto-feedback" class="hidden mt-5 p-5 rounded-2xl transition-all duration-300">
+            <h4 id="reto-feedback-headline" class="font-extrabold text-base font-heading"></h4>
+            <p id="reto-feedback-text" class="text-sm mt-1 leading-relaxed text-slate-700"></p>
+            <p id="reto-feedback-proof" class="mt-3 p-3 rounded-xl bg-white/70 border text-xs font-mono"></p>
+          </div>
+
+          <div class="mt-4 flex justify-end">
+            <button id="reto-next-btn" onclick="nextRetoRound()" class="hidden bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-6 py-2.5 rounded-xl transition items-center space-x-2 shadow-md">
+              <span>Siguiente ronda</span>
+              <i class="fa-solid fa-arrow-right text-xs"></i>
+            </button>
+          </div>
+        </div>
+
+        <div id="reto-final" class="hidden text-center py-6">
+          <div class="w-14 h-14 bg-amber-100 text-amber-600 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-3">
+            <i class="fa-solid fa-trophy"></i>
+          </div>
+          <h3 class="text-2xl font-black text-slate-900 font-heading">¡Reto completado!</h3>
+          <p id="reto-final-score" class="text-lg font-bold text-indigo-700 mt-2"></p>
+          <p id="reto-final-best" class="text-sm text-slate-500 mt-1"></p>
+          <button onclick="startReto()" class="mt-5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm px-6 py-3 rounded-xl transition shadow-lg shadow-indigo-600/20">
+            <i class="fa-solid fa-rotate-right mr-2"></i>Jugar de nuevo
+          </button>
         </div>
       </div>
     </section>
@@ -755,14 +814,40 @@
       }
     }
 
+    function syncSoundIcon() {
+      const icon = document.getElementById('sound-icon');
+      if (!icon) return;
+      icon.className = appState.soundEnabled
+        ? 'fa-solid fa-volume-high'
+        : 'fa-solid fa-volume-xmark text-slate-500';
+    }
+
+    /* Sonido global (qg2-sonido): 'on' por defecto; se sincroniza entre juegos/pestañas. */
+    function initSoundFromStorage() {
+      try {
+        if (localStorage.getItem('qg2-sonido') === 'off') {
+          appState.soundEnabled = false;
+        }
+      } catch (e) { /* almacenamiento no disponible: se queda el sonido activado */ }
+      syncSoundIcon();
+    }
+
+    window.addEventListener('storage', function (e) {
+      if (e.key === 'qg2-sonido') {
+        appState.soundEnabled = e.newValue !== 'off';
+        syncSoundIcon();
+      }
+    });
+
     function toggleMute() {
       appState.soundEnabled = !appState.soundEnabled;
-      const icon = document.getElementById('sound-icon');
+      try {
+        localStorage.setItem('qg2-sonido', appState.soundEnabled ? 'on' : 'off');
+      } catch (e) { /* almacenamiento no disponible */ }
+      syncSoundIcon();
       if (appState.soundEnabled) {
-        icon.className = 'fa-solid fa-volume-high';
         showToast("Sonidos activados");
       } else {
-        icon.className = 'fa-solid fa-volume-xmark text-slate-500';
         showToast("Sonidos silenciados");
       }
     }
@@ -1221,6 +1306,216 @@
       loadQuestion(nextIdx);
     }
 
+    /* ==================== RETO DE FÓRMULAS ALEATORIAS ==================== */
+    /* Genera la fórmula neutra a partir de las cargas con el mínimo común
+       múltiplo: los enteros más pequeños a, b con a·|z_catión| = b·|z_anión|.
+       Usa los datos de CATIONS/ANIONS (base, charge, type 'poly'). */
+    const RETO_TOTAL_ROUNDS = 10;
+    const RETO_POINTS_PER_HIT = 10;
+    const RETO_RECORD_KEY = 'qg2-records';
+    const RETO_GAME_ID = 'iones';
+
+    let reto = {
+      round: 1,
+      score: 0,
+      correctCount: 0,
+      answered: false,
+      current: null, /* { cation, anion, catQty, anQty, pretty, plain } */
+      usedPairs: new Set()
+    };
+
+    function formatBasePretty(base) {
+      const subs = { '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉' };
+      return String(base).replace(/[0-9]/g, function (d) { return subs[d]; });
+    }
+
+    function buildRetoFormula(cation, anion) {
+      const zCat = Math.abs(cation.charge);
+      const zAn = Math.abs(anion.charge);
+      const mcm = (zCat * zAn) / gcd(zCat, zAn);
+      const catQty = mcm / zCat;
+      const anQty = mcm / zAn;
+
+      /* Versión bonita (subíndices unicode, paréntesis si el ion poliatómico
+         lleva subíndice mayor que 1) y versión plana (dígitos ASCII) para comparar. */
+      const catPretty = (cation.type === 'poly' && catQty > 1 ? '(' + formatBasePretty(cation.base) + ')' : formatBasePretty(cation.base)) + formatSubscript(catQty);
+      const anPretty = (anion.type === 'poly' && anQty > 1 ? '(' + formatBasePretty(anion.base) + ')' : formatBasePretty(anion.base)) + formatSubscript(anQty);
+      const catPlain = (cation.type === 'poly' && catQty > 1 ? '(' + cation.base + ')' : cation.base) + (catQty > 1 ? String(catQty) : '');
+      const anPlain = (anion.type === 'poly' && anQty > 1 ? '(' + anion.base + ')' : anion.base) + (anQty > 1 ? String(anQty) : '');
+
+      return { cation: cation, anion: anion, catQty: catQty, anQty: anQty, pretty: catPretty + anPretty, plain: catPlain + anPlain };
+    }
+
+    function normalizeFormula(answer) {
+      const subs = { '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9' };
+      return String(answer || '').replace(/[₀-₉]/g, function (d) { return subs[d]; }).replace(/\s+/g, '');
+    }
+
+    function retoExplanation() {
+      const r = reto.current;
+      const zCat = Math.abs(r.cation.charge);
+      const zAn = Math.abs(r.anion.charge);
+      const totalPos = r.catQty * zCat;
+      const totalNeg = r.anQty * zAn;
+      let text = 'Se necesitan ' + r.catQty + ' × ' + r.cation.formula + ' (+' + totalPos + ') y ' + r.anQty + ' × ' + r.anion.formula + ' (−' + totalNeg + ') para que la carga neta sea 0.';
+      if ((r.cation.type === 'poly' && r.catQty > 1) || (r.anion.type === 'poly' && r.anQty > 1)) {
+        text += ' El paréntesis agrupa al ion poliatómico completo, porque el subíndice multiplica a todo el grupo.';
+      }
+      return text;
+    }
+
+    function loadRetoBest() {
+      try {
+        const records = JSON.parse(localStorage.getItem(RETO_RECORD_KEY) || '{}');
+        return typeof records[RETO_GAME_ID] === 'number' ? records[RETO_GAME_ID] : 0;
+      } catch (e) {
+        return 0;
+      }
+    }
+
+    function updateRetoBestDisplay() {
+      const best = loadRetoBest();
+      document.getElementById('reto-best').textContent = best > 0 ? best + ' pts' : '—';
+    }
+
+    function saveRetoRecord() {
+      let records = {};
+      try {
+        records = JSON.parse(localStorage.getItem(RETO_RECORD_KEY) || '{}') || {};
+      } catch (e) {
+        records = {};
+      }
+      const previous = typeof records[RETO_GAME_ID] === 'number' ? records[RETO_GAME_ID] : 0;
+      const isNewBest = reto.score > previous;
+      if (isNewBest) {
+        records[RETO_GAME_ID] = reto.score; /* solo se actualiza el id 'iones' */
+        try {
+          localStorage.setItem(RETO_RECORD_KEY, JSON.stringify(records));
+        } catch (e) { /* almacenamiento no disponible */ }
+      }
+      return { previous: previous, isNewBest: isNewBest, best: Math.max(previous, reto.score) };
+    }
+
+    function renderRetoRound() {
+      /* Sortea un par catión + anión sin repetirlo dentro del mismo reto. */
+      let pairKey = '';
+      let catIdx = 0;
+      let anIdx = 0;
+      for (let tries = 0; tries < 200; tries++) {
+        catIdx = Math.floor(Math.random() * CATIONS.length);
+        anIdx = Math.floor(Math.random() * ANIONS.length);
+        pairKey = catIdx + '-' + anIdx;
+        if (!reto.usedPairs.has(pairKey)) break;
+      }
+      reto.usedPairs.add(pairKey);
+      reto.current = buildRetoFormula(CATIONS[catIdx], ANIONS[anIdx]);
+      reto.answered = false;
+
+      document.getElementById('reto-status').textContent = 'Ronda ' + reto.round + '/' + RETO_TOTAL_ROUNDS + ' · Puntaje: ' + reto.score;
+      document.getElementById('reto-pair').innerHTML =
+        '<span class="px-3.5 py-1.5 bg-red-100 text-red-700 rounded-xl shadow-sm border border-red-200">Catión: ' + reto.current.cation.formula + '</span>' +
+        '<span class="text-slate-400 font-normal">+</span>' +
+        '<span class="px-3.5 py-1.5 bg-blue-100 text-blue-700 rounded-xl shadow-sm border border-blue-200">Anión: ' + reto.current.anion.formula + '</span>';
+      const input = document.getElementById('reto-answer');
+      input.value = '';
+      input.disabled = false;
+      document.getElementById('reto-check-btn').disabled = false;
+      document.getElementById('reto-feedback').classList.add('hidden');
+      const nextBtn = document.getElementById('reto-next-btn');
+      nextBtn.classList.add('hidden');
+      nextBtn.classList.remove('flex');
+      if (!document.getElementById('view-practica').classList.contains('hidden')) {
+        input.focus();
+      }
+    }
+
+    function startReto(silent) {
+      if (!silent) playTone('click');
+      reto.round = 1;
+      reto.score = 0;
+      reto.correctCount = 0;
+      reto.usedPairs = new Set();
+      document.getElementById('reto-final').classList.add('hidden');
+      document.getElementById('reto-play').classList.remove('hidden');
+      updateRetoBestDisplay();
+      renderRetoRound();
+    }
+
+    function checkRetoAnswer() {
+      if (reto.answered || !reto.current) return;
+      const input = document.getElementById('reto-answer');
+      const raw = input.value;
+      const normalized = normalizeFormula(raw);
+      if (!normalized) {
+        showToast('Escribe primero la fórmula del compuesto.');
+        input.focus();
+        return;
+      }
+      reto.answered = true;
+      input.disabled = true;
+      document.getElementById('reto-check-btn').disabled = true;
+
+      const feedback = document.getElementById('reto-feedback');
+      const headline = document.getElementById('reto-feedback-headline');
+      const text = document.getElementById('reto-feedback-text');
+      const proof = document.getElementById('reto-feedback-proof');
+      const exact = normalized === reto.current.plain;
+      const caseOnly = !exact && normalized.toLowerCase() === reto.current.plain.toLowerCase();
+
+      if (exact || caseOnly) {
+        playTone('success');
+        reto.score += RETO_POINTS_PER_HIT;
+        reto.correctCount++;
+        document.getElementById('reto-status').textContent = 'Ronda ' + reto.round + '/' + RETO_TOTAL_ROUNDS + ' · Puntaje: ' + reto.score;
+        feedback.className = 'mt-5 p-5 rounded-2xl transition-all duration-300 bg-emerald-50 border border-emerald-200 text-emerald-950 block';
+        headline.textContent = '¡Correcto! +' + RETO_POINTS_PER_HIT + ' puntos';
+        headline.className = 'font-extrabold text-base font-heading text-emerald-900';
+        text.textContent = caseOnly
+          ? 'La fórmula es ' + reto.current.pretty + ', pero recuerda: los símbolos llevan mayúscula inicial (Ca, Cl).'
+          : 'La fórmula es ' + reto.current.pretty + '. ' + retoExplanation();
+        proof.className = 'mt-3 p-3 rounded-xl bg-white/80 border border-emerald-200 text-xs font-mono text-emerald-900';
+        proof.innerHTML = '✅ <strong>Tu respuesta:</strong> ' + (raw.trim() || '—') + ' → <strong>' + reto.current.pretty + '</strong>';
+        showToast('¡Correcto! +' + RETO_POINTS_PER_HIT + ' puntos');
+      } else {
+        playTone('error');
+        feedback.className = 'mt-5 p-5 rounded-2xl transition-all duration-300 bg-amber-50 border border-amber-200 text-slate-800 block';
+        headline.textContent = 'No es esa fórmula';
+        headline.className = 'font-extrabold text-base font-heading text-amber-900';
+        text.textContent = 'La fórmula correcta es ' + reto.current.pretty + '. ' + retoExplanation();
+        proof.className = 'mt-3 p-3 rounded-xl bg-white/80 border border-amber-200 text-xs font-mono text-slate-800';
+        proof.innerHTML = '⚠️ <strong>Tu respuesta:</strong> ' + (raw.trim() || '—') + ' · <strong>Correcta:</strong> ' + reto.current.pretty + ' (' + reto.current.plain + ')';
+        showToast('Revisa la explicación y sigue con la siguiente ronda.');
+      }
+
+      const nextBtn = document.getElementById('reto-next-btn');
+      nextBtn.classList.remove('hidden');
+      nextBtn.classList.add('flex');
+      nextBtn.querySelector('span').textContent = reto.round >= RETO_TOTAL_ROUNDS ? 'Ver resultado final' : 'Siguiente ronda';
+    }
+
+    function nextRetoRound() {
+      playTone('click');
+      if (reto.round >= RETO_TOTAL_ROUNDS) {
+        showRetoFinal();
+        return;
+      }
+      reto.round++;
+      renderRetoRound();
+    }
+
+    function showRetoFinal() {
+      playTone('success');
+      const record = saveRetoRecord();
+      document.getElementById('reto-play').classList.add('hidden');
+      const finalPanel = document.getElementById('reto-final');
+      finalPanel.classList.remove('hidden');
+      document.getElementById('reto-final-score').textContent = 'Puntaje final: ' + reto.score + ' / ' + (RETO_TOTAL_ROUNDS * RETO_POINTS_PER_HIT) + ' · Aciertos: ' + reto.correctCount + ' de ' + RETO_TOTAL_ROUNDS;
+      document.getElementById('reto-final-best').textContent = record.isNewBest
+        ? '¡Nuevo récord! Antes: ' + record.previous + ' pts.'
+        : 'Récord: ' + record.best + ' pts.';
+      updateRetoBestDisplay();
+    }
+
     function renderProgressReport() {
       const today = new Date().toLocaleDateString('es-MX', {
         year: 'numeric',
@@ -1277,10 +1572,12 @@
     }
 
     window.onload = function() {
+      initSoundFromStorage();
       updateStudentHeaders();
       renderIonTables();
       initLabControls();
       loadQuestion(0);
+      startReto(true);
 
       // If student not registered, prompt gently after short delay
       if (!student.name || !student.code) {

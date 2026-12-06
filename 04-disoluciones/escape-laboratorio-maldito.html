@@ -206,13 +206,13 @@
                     </div>
                 </div>
 
-                <div class="bg-neutral-950 p-3 rounded-xl border border-neutral-800 text-center mb-4">
+                <div id="feedbackRestartNote" class="bg-neutral-950 p-3 rounded-xl border border-neutral-800 text-center mb-4">
                     <p class="text-xs text-red-400 font-typewriter">
                         El sistema de seguridad te ha atrapado. Vuelves al <strong>Salón 1</strong>.
                     </p>
                 </div>
 
-                <button onclick="restartGame()" class="w-full py-3.5 bg-red-900 hover:bg-red-800 active:bg-red-950 text-white font-bold font-typewriter text-xs sm:text-sm rounded-xl border border-red-600 transition-all shadow-lg">
+                <button id="feedbackActionBtn" onclick="restartGame()" class="w-full py-3.5 bg-red-900 hover:bg-red-800 active:bg-red-950 text-white font-bold font-typewriter text-xs sm:text-sm rounded-xl border border-red-600 transition-all shadow-lg">
                     🔄 REINICIAR DESDE SALÓN 1
                 </button>
             </div>
@@ -229,8 +229,30 @@
                 <div class="bg-neutral-900 p-3 rounded-xl border border-emerald-900/60 text-xs text-emerald-300 font-mono mb-5">
                     Has dominado los cálculos de %m/m, %mol, M, m, N, ppm y Fracción Molar.
                 </div>
+                <p id="reviewRecordLine" class="text-xs text-amber-300 font-mono mb-3 hidden">🏆 Mejor repaso: <span id="reviewRecordValue"></span>/10</p>
+                <button onclick="startReview()" class="w-full py-3.5 bg-amber-700 hover:bg-amber-600 active:bg-amber-800 text-white font-bold font-typewriter text-sm rounded-xl transition-all shadow-lg mb-2">
+                    📚 REPASO MEZCLADO (10 preguntas)
+                </button>
                 <button onclick="restartGame()" class="w-full py-3.5 bg-emerald-800 hover:bg-emerald-700 text-white font-bold font-typewriter text-sm rounded-xl transition-all shadow-lg">
                     JUGAR DE NUEVO
+                </button>
+            </div>
+        </div>
+
+        <!-- REVIEW RESULTS SCREEN -->
+        <div id="reviewResultsOverlay" class="absolute inset-0 z-40 hidden flex-col items-center justify-center bg-neutral-950/95 p-5 text-center">
+            <div class="max-w-md bg-neutral-900/95 border-2 border-amber-600 p-6 rounded-2xl shadow-2xl">
+                <div class="text-5xl mb-2">📚✅</div>
+                <h2 class="text-2xl sm:text-3xl font-creepster text-amber-400 mb-2">REPASO COMPLETADO</h2>
+                <p id="reviewScoreText" class="text-lg font-mono text-white mb-1">0 / 10 correctas</p>
+                <p id="reviewGradeText" class="text-xs sm:text-sm font-typewriter text-gray-300 mb-4"></p>
+                <div id="reviewDetailText" class="bg-neutral-950 p-3 rounded-xl border border-neutral-800 text-xs text-gray-300 font-mono mb-4 text-left"></div>
+                <p id="reviewRecordText" class="text-xs text-amber-300 font-mono mb-4 hidden"></p>
+                <button onclick="startReview()" class="w-full py-3 bg-amber-700 hover:bg-amber-600 text-white font-bold font-typewriter text-sm rounded-xl transition-all shadow-lg mb-2">
+                    🔁 REPETIR REPASO
+                </button>
+                <button onclick="restartGame()" class="w-full py-3 bg-neutral-800 hover:bg-neutral-700 text-white font-bold font-typewriter text-sm rounded-xl transition-all">
+                    🏠 VOLVER AL INICIO
                 </button>
             </div>
         </div>
@@ -309,6 +331,41 @@
 
         let completedUnits = [];
         let currentActiveProblem = null;
+
+        // --- Repaso mezclado (10 preguntas aleatorias de las 7 unidades) ---
+        let reviewMode = false;
+        let reviewQuestions = [];
+        let reviewIndex = 0;
+        let reviewScore = 0;
+        const REVIEW_TOTAL = 10;
+
+        // --- Récords ('qg2-records'): mejor puntaje del repaso (solo se actualiza este juego) ---
+        function qg2SaveBestRecord(gameId, sc) {
+            try {
+                const recs = JSON.parse(localStorage.getItem('qg2-records') || '{}');
+                const prev = typeof recs[gameId] === 'number' ? recs[gameId] : 0;
+                if (sc > prev) { recs[gameId] = sc; localStorage.setItem('qg2-records', JSON.stringify(recs)); return sc; }
+                return prev;
+            } catch(e) { return sc; }
+        }
+        function qg2GetBestRecord(gameId) {
+            try { const recs = JSON.parse(localStorage.getItem('qg2-records') || '{}'); return typeof recs[gameId] === 'number' ? recs[gameId] : null; } catch(e) { return null; }
+        }
+
+        // --- Preferencia global de sonido ('qg2-sonido'): 'off' silencia todo el audio ---
+        function qg2SoundIsOff() {
+            try { return localStorage.getItem('qg2-sonido') === 'off'; } catch(e) { return false; }
+        }
+        window.addEventListener('storage', (e) => {
+            if (e.key !== 'qg2-sonido') return;
+            if (qg2SoundIsOff()) {
+                if (audioCtx && audioCtx.state === 'running') audioCtx.suspend();
+                isAudioEnabled = false;
+            } else if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().then(() => { isAudioEnabled = true; updateAudioUI(); });
+            }
+            updateAudioUI();
+        });
 
         // Responsive Retina Canvas Resizing
         function resizeCanvas() {
@@ -432,7 +489,7 @@ window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 200)
             filter.type = 'lowpass';
             filter.frequency.value = 160;
 
-            ambientGain.gain.value = 0.12;
+            ambientGain.gain.value = qg2SoundIsOff() ? 0 : 0.12;
 
             ambientOsc.connect(filter);
             filter.connect(ambientGain);
@@ -444,18 +501,20 @@ window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 200)
         }
 
         function toggleAudio() {
+            const wasOn = isAudioEnabled && audioCtx && audioCtx.state === 'running';
             unlockAppleAudio();
             if (audioCtx && audioCtx.state === 'running') {
                 audioCtx.suspend();
                 isAudioEnabled = false;
             }
+            try { localStorage.setItem('qg2-sonido', wasOn ? 'off' : 'on'); } catch(e) {}
             updateAudioUI();
         }
 
         function updateAudioUI() {
             const btn = document.getElementById('audioStatus');
             const icon = document.getElementById('audioIcon');
-            if (isAudioEnabled && audioCtx && audioCtx.state === 'running') {
+            if (isAudioEnabled && audioCtx && audioCtx.state === 'running' && !qg2SoundIsOff()) {
                 btn.textContent = "Audio ON";
                 icon.textContent = "🔊";
             } else {
@@ -466,7 +525,7 @@ window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 200)
 
         // Door Unlocking SFX
         function playDoorSound() {
-            if (!audioCtx || audioCtx.state !== 'running') return;
+            if (qg2SoundIsOff() || !audioCtx || audioCtx.state !== 'running') return;
             const now = audioCtx.currentTime;
             const osc = audioCtx.createOscillator();
             const gain = audioCtx.createGain();
@@ -483,7 +542,7 @@ window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 200)
 
         // Screamer Jumpscare SFX
         function playScreamerSound() {
-            if (!audioCtx || audioCtx.state !== 'running') return;
+            if (qg2SoundIsOff() || !audioCtx || audioCtx.state !== 'running') return;
             const now = audioCtx.currentTime;
 
             // Screaming multi-frequencies
@@ -658,6 +717,7 @@ window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 200)
             document.getElementById('startOverlay').classList.add('hidden');
             currentRoom = 1;
             completedUnits = [];
+            reviewMode = false;
             showRoomSelection();
         }
 
@@ -666,6 +726,7 @@ window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 200)
             document.getElementById('feedbackModal').classList.add('hidden');
             document.getElementById('jumpscareOverlay').classList.add('hidden');
             document.getElementById('victoryOverlay').classList.add('hidden');
+            document.getElementById('reviewResultsOverlay').classList.add('hidden');
             document.getElementById('roomSelectOverlay').classList.remove('hidden');
 
             document.getElementById('roomBadge').textContent = `Salón ${currentRoom} de ${TOTAL_ROOMS}`;
@@ -727,6 +788,16 @@ window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 200)
             const margin = Math.abs(targetVal * 0.03);
             const isCorrect = Math.abs(userVal - targetVal) <= Math.max(margin, 0.03);
 
+            // Modo repaso: sin jumpscare ni reinicio; se muestra la solución y se avanza
+            if (reviewMode) {
+                if (isCorrect) {
+                    playDoorSound();
+                    reviewScore++;
+                }
+                showReviewFeedback(isCorrect, userVal, targetVal);
+                return;
+            }
+
             if (isCorrect) {
                 playDoorSound();
                 completedUnits.push(currentActiveProblem.unitId);
@@ -735,6 +806,11 @@ window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 200)
                     document.getElementById('exerciseOverlay').classList.add('hidden');
                     document.getElementById('victoryOverlay').classList.remove('hidden');
                     document.getElementById('victoryOverlay').classList.add('flex');
+                    const bestReview = qg2GetBestRecord('terror');
+                    if (bestReview !== null) {
+                        document.getElementById('reviewRecordValue').textContent = bestReview;
+                        document.getElementById('reviewRecordLine').classList.remove('hidden');
+                    }
                 } else {
                     currentRoom++;
                     showRoomSelection();
@@ -767,6 +843,17 @@ window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 200)
             feedbackModal.classList.remove('hidden');
             feedbackModal.classList.add('flex');
 
+            // Restaurar el modo escape (título y botón) por si antes se usó el repaso
+            const titleEl = feedbackModal.querySelector('h3');
+            titleEl.textContent = 'RESPUESTA INCORRECTA';
+            titleEl.classList.remove('text-emerald-400');
+            titleEl.classList.add('text-red-600');
+            const actionBtn = document.getElementById('feedbackActionBtn');
+            actionBtn.textContent = '🔄 REINICIAR DESDE SALÓN 1';
+            actionBtn.onclick = restartGame;
+            const noteEl = document.getElementById('feedbackRestartNote');
+            if (noteEl) noteEl.style.display = '';
+
             document.getElementById('userErrorDetail').innerHTML = `
                 Tu respuesta: <span class="text-red-400 font-bold">${userVal} ${currentActiveProblem.unitSymbol}</span> | 
                 Correcta: <span class="text-emerald-400 font-bold">${targetVal} ${currentActiveProblem.unitSymbol}</span>
@@ -776,12 +863,101 @@ window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 200)
             stepsContainer.innerHTML = currentActiveProblem.explanationSteps.map(step => `<p>&bull; ${step}</p>`).join('');
         }
 
+        // --- Repaso mezclado ---
+        function startReview() {
+            // 10 preguntas: las 7 unidades en orden aleatorio + 3 unidades extra al azar
+            const shuffled = [...UNITS].sort(() => Math.random() - 0.5);
+            reviewQuestions = shuffled.map(u => u.id);
+            while (reviewQuestions.length < REVIEW_TOTAL) {
+                reviewQuestions.push(UNITS[Math.floor(Math.random() * UNITS.length)].id);
+            }
+            reviewMode = true;
+            reviewIndex = 0;
+            reviewScore = 0;
+            document.getElementById('victoryOverlay').classList.add('hidden');
+            document.getElementById('reviewResultsOverlay').classList.add('hidden');
+            showReviewQuestion();
+        }
+
+        function showReviewQuestion() {
+            const unitId = reviewQuestions[reviewIndex];
+            const unit = UNITS.find(u => u.id === unitId);
+            document.getElementById('roomSelectOverlay').classList.add('hidden');
+            document.getElementById('feedbackModal').classList.add('hidden');
+            document.getElementById('exerciseOverlay').classList.remove('hidden');
+            document.getElementById('activeRoomBadge').textContent = `REPASO ${reviewIndex + 1}/${REVIEW_TOTAL}`;
+            document.getElementById('activeUnitBadge').textContent = unit.name;
+            document.getElementById('unitLabel').textContent = unit.symbol;
+            currentActiveProblem = generateProblem(unitId);
+            document.getElementById('problemStatement').innerHTML = currentActiveProblem.statement.replace(/\*\*(.*?)\*\*/g, '<strong class="text-red-400 font-bold">$1</strong>');
+            const inputElem = document.getElementById('userAnswer');
+            inputElem.value = '';
+            setTimeout(() => inputElem.focus(), 100);
+        }
+
+        function showReviewFeedback(wasCorrect, userVal, targetVal) {
+            document.getElementById('exerciseOverlay').classList.add('hidden');
+            const feedbackModal = document.getElementById('feedbackModal');
+            feedbackModal.classList.remove('hidden');
+            feedbackModal.classList.add('flex');
+
+            const titleEl = feedbackModal.querySelector('h3');
+            titleEl.textContent = wasCorrect ? '✅ RESPUESTA CORRECTA' : '❌ RESPUESTA INCORRECTA';
+            titleEl.classList.toggle('text-emerald-400', wasCorrect);
+            titleEl.classList.toggle('text-red-600', !wasCorrect);
+
+            document.getElementById('userErrorDetail').innerHTML = `
+                Tu respuesta: <span class="text-red-400 font-bold">${userVal} ${currentActiveProblem.unitSymbol}</span> | 
+                Correcta: <span class="text-emerald-400 font-bold">${targetVal} ${currentActiveProblem.unitSymbol}</span>
+            `;
+            const stepsContainer = document.getElementById('feedbackExplanation');
+            stepsContainer.innerHTML = currentActiveProblem.explanationSteps.map(step => `<p>&bull; ${step}</p>`).join('');
+
+            const actionBtn = document.getElementById('feedbackActionBtn');
+            actionBtn.textContent = reviewIndex + 1 >= REVIEW_TOTAL ? '📊 VER RESULTADO' : 'SIGUIENTE PREGUNTA ➔';
+            actionBtn.onclick = nextReviewQuestion;
+            const noteEl = document.getElementById('feedbackRestartNote');
+            if (noteEl) noteEl.style.display = 'none';
+        }
+
+        function nextReviewQuestion() {
+            document.getElementById('feedbackModal').classList.add('hidden');
+            reviewIndex++;
+            if (reviewIndex >= REVIEW_TOTAL) {
+                showReviewResults();
+            } else {
+                showReviewQuestion();
+            }
+        }
+
+        function showReviewResults() {
+            document.getElementById('exerciseOverlay').classList.add('hidden');
+            const pct = Math.round((reviewScore / REVIEW_TOTAL) * 100);
+            document.getElementById('reviewScoreText').textContent = `${reviewScore} / ${REVIEW_TOTAL} correctas (${pct}%)`;
+            document.getElementById('reviewGradeText').textContent =
+                pct === 100 ? '¡Perfecto! Dominas todas las unidades de concentración.' :
+                pct >= 80 ? '¡Muy bien! Solo repasa los temas que fallaste.' :
+                pct >= 60 ? 'Bien, pero conviene repasar las unidades con más errores.' :
+                'Hay que repasar: vuelve a intentarlo y revisa las soluciones paso a paso.';
+            const best = qg2SaveBestRecord('terror', reviewScore);
+            const recEl = document.getElementById('reviewRecordText');
+            recEl.textContent = `🏆 Mejor repaso guardado: ${best}/${REVIEW_TOTAL}`;
+            recEl.classList.remove('hidden');
+            document.getElementById('reviewDetailText').innerHTML =
+                `Unidades repasadas: % m/m, % mol, Molaridad, Molalidad, Normalidad, ppm y Fracción Molar.<br>Aciertos: ${reviewScore} de ${REVIEW_TOTAL}.`;
+            const results = document.getElementById('reviewResultsOverlay');
+            results.classList.remove('hidden');
+            results.classList.add('flex');
+        }
+
         function restartGame() {
             currentRoom = 1;
             completedUnits = [];
             currentActiveProblem = null;
+            reviewMode = false;
             document.getElementById('feedbackModal').classList.add('hidden');
             document.getElementById('victoryOverlay').classList.add('hidden');
+            document.getElementById('reviewResultsOverlay').classList.add('hidden');
             showRoomSelection();
         }
 

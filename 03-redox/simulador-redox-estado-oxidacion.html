@@ -98,7 +98,7 @@
   <div id="root"></div>
 
   <script type="text/babel">
-    // --- DATABASE OF 21 CHEMICAL REACTIONS ---
+    // --- DATABASE OF 36 CHEMICAL REACTIONS ---
     const REACTIONS = [
       {
         id: 1,
@@ -127,7 +127,7 @@
       {
         id: 2,
         title: "Reacción 2: Complejo de Cobre y Cianuro",
-        formula: "Cu(NH₃)Cl₂ + KCN + H₂O → NH₃ + NH₄Cl + K₂Cu(CN)₃ + KCNO + KCl",
+        formula: "Cu(NH₃)Cl₂ + KCN + H₂O → NH₄Cl + K₂Cu(CN)₃ + KCNO + KCl",
         difficulty: "Avanzado",
         elementsInfo: {
           ox: { element: "C (en CN⁻)", from: 2, to: 4, diff: 2, type: "loss", compoundReactant: "KCN", compoundProduct: "KCNO" },
@@ -137,15 +137,14 @@
           "Cu(NH₃)Cl₂": { Cu: "+2", N: "-3", H: "+1", Cl: "-1" },
           "KCN": { K: "+1", C: "+2", N: "-3" },
           "H₂O": { H: "+1", O: "-2" },
-          "NH₃": { N: "-3", H: "+1" },
           "NH₄Cl": { N: "-3", H: "+1", Cl: "-1" },
           "K₂Cu(CN)₃": { K: "+1", Cu: "+1", C: "+2", N: "-3" },
           "KCNO": { K: "+1", C: "+4", N: "-3", O: "-2" },
           "KCl": { K: "+1", Cl: "-1" }
         },
         multipliers: { ox: 1, red: 2 },
-        finalCoeffs: [2, 7, 1, 1, 3, 2, 1, 1], // Simplified standard balance
-        compounds: ["Cu(NH₃)Cl₂", "KCN", "H₂O", "NH₃", "NH₄Cl", "K₂Cu(CN)₃", "KCNO", "KCl"],
+        finalCoeffs: [2, 7, 1, 2, 2, 1, 2], // Balanceado: 2 Cu(NH₃)Cl₂ + 7 KCN + H₂O → 2 NH₄Cl + 2 K₂Cu(CN)₃ + KCNO + 2 KCl
+        compounds: ["Cu(NH₃)Cl₂", "KCN", "H₂O", "NH₄Cl", "K₂Cu(CN)₃", "KCNO", "KCl"],
         atomsList: ["Cu", "C", "N", "H", "Cl", "K", "O"],
         hintOx: "El Cu²⁺ se reduce a Cu⁺ en el complejo de cianuro. El carbono en KCN (+2) se oxida a KCNO (+4).",
         explanation: "El C en el cianuro pierde 2 e⁻ al pasar a cianato (KCNO). Cada Cu²⁺ gana 1 e⁻ para formar el complejo Cu⁺."
@@ -169,7 +168,7 @@
           "ICl": { I: "+1", Cl: "-1" }
         },
         multipliers: { ox: 1, red: 1 },
-        finalCoeffs: [1, 1, 2, 5, 2, 1, 1], // Balanced: Sb2O3 + KIO3 + 2 HCl + 5 H2O -> 2 HSb(OH)6 + KCl + ICl
+        finalCoeffs: [1, 1, 2, 6, 2, 1, 1], // Balanced: Sb2O3 + KIO3 + 2 HCl + 6 H2O -> 2 HSb(OH)6 + KCl + ICl
         compounds: ["Sb₂O₃", "KIO₃", "HCl", "H₂O", "HSb(OH)₆", "KCl", "ICl"],
         atomsList: ["Sb", "O", "K", "I", "H", "Cl"],
         hintOx: "Sb pasa de +3 a +5 (2 átomos por molécula = 4 e⁻ perdidos). El yodo en KIO₃ (+5) se reduce a ICl (+1, gana 4 e⁻).",
@@ -596,8 +595,351 @@
         atomsList: ["Co", "N", "O", "H"],
         hintOx: "Co (+2) se oxida a Co (+3) perdiendo 1 e⁻. El N (+3) del HNO₂ se reduce a NO (+2) ganando 1 e⁻.",
         explanation: "1 e⁻ transferido directamente del Cobalto(II) al nitrógeno del ácido nitroso."
+      },
+      {
+        id: 22,
+        title: "Reacción 22: Zinc y Sulfato de Cobre",
+        formula: "Zn + CuSO₄ → ZnSO₄ + Cu",
+        difficulty: "Fácil",
+        elementsInfo: {
+          ox: { element: "Zn", from: 0, to: 2, diff: 2, type: "loss", compoundReactant: "Zn", compoundProduct: "ZnSO₄" },
+          red: { element: "Cu", from: 2, to: 0, diff: 2, type: "gain", compoundReactant: "CuSO₄", compoundProduct: "Cu" }
+        },
+        oxStates: {
+          "Zn": { Zn: "0" },
+          "CuSO₄": { Cu: "+2", S: "+6", O: "-2" },
+          "ZnSO₄": { Zn: "+2", S: "+6", O: "-2" },
+          "Cu": { Cu: "0" }
+        },
+        multipliers: { ox: 1, red: 1 },
+        finalCoeffs: [1, 1, 1, 1],
+        compounds: ["Zn", "CuSO₄", "ZnSO₄", "Cu"],
+        atomsList: ["Zn", "Cu", "S", "O"],
+        hintOx: "El zinc metálico (0) se oxida a Zn²⁺ (+2). El Cu²⁺ (+2) del sulfato se reduce a cobre metálico (0).",
+        explanation: "El Zn pierde 2 e⁻ y el Cu²⁺ gana 2 e⁻: intercambio 1:1, la reacción clásica de desplazamiento simple."
+      },
+      {
+        id: 23,
+        title: "Reacción 23: Magnesio y Oxígeno",
+        formula: "Mg + O₂ → MgO",
+        difficulty: "Fácil",
+        elementsInfo: {
+          ox: { element: "Mg", from: 0, to: 2, diff: 2, type: "loss", compoundReactant: "Mg", compoundProduct: "MgO" },
+          red: { element: "O (en O₂)", from: 0, to: -2, diff: 2, totalE: 4, atoms: 2, type: "gain", compoundReactant: "O₂", compoundProduct: "MgO" }
+        },
+        oxStates: {
+          "Mg": { Mg: "0" },
+          "O₂": { O: "0" },
+          "MgO": { Mg: "+2", O: "-2" }
+        },
+        multipliers: { ox: 2, red: 1 },
+        finalCoeffs: [2, 1, 2],
+        compounds: ["Mg", "O₂", "MgO"],
+        atomsList: ["Mg", "O"],
+        hintOx: "Mg⁰ se oxida a Mg²⁺ (pierde 2 e⁻). Cada O₂⁰ gana 4 e⁻ en total (2 e⁻ por átomo de O).",
+        explanation: "2 átomos de Mg pierden 4 e⁻ en total, los mismos que gana 1 molécula de O₂ para formar 2 MgO."
+      },
+      {
+        id: 24,
+        title: "Reacción 24: Formación del Agua",
+        formula: "H₂ + O₂ → H₂O",
+        difficulty: "Fácil",
+        elementsInfo: {
+          ox: { element: "H", from: 0, to: 1, diff: 1, totalE: 2, atoms: 2, type: "loss", compoundReactant: "H₂", compoundProduct: "H₂O" },
+          red: { element: "O (en O₂)", from: 0, to: -2, diff: 2, totalE: 4, atoms: 2, type: "gain", compoundReactant: "O₂", compoundProduct: "H₂O" }
+        },
+        oxStates: {
+          "H₂": { H: "0" },
+          "O₂": { O: "0" },
+          "H₂O": { H: "+1", O: "-2" }
+        },
+        multipliers: { ox: 2, red: 1 },
+        finalCoeffs: [2, 1, 2],
+        compounds: ["H₂", "O₂", "H₂O"],
+        atomsList: ["H", "O"],
+        hintOx: "H₂⁰ se oxida a H⁺ (+1): cada molécula pierde 2 e⁻. O₂⁰ se reduce a O²⁻ (-2): cada molécula gana 4 e⁻.",
+        explanation: "2 moléculas de H₂ pierden 4 e⁻ en total y 1 molécula de O₂ los gana, formando 2 moléculas de agua."
+      },
+      {
+        id: 25,
+        title: "Reacción 25: Hierro y Ácido Clorhídrico",
+        formula: "Fe + HCl → FeCl₂ + H₂",
+        difficulty: "Fácil",
+        elementsInfo: {
+          ox: { element: "Fe", from: 0, to: 2, diff: 2, type: "loss", compoundReactant: "Fe", compoundProduct: "FeCl₂" },
+          red: { element: "H", from: 1, to: 0, diff: 1, totalE: 2, atoms: 2, type: "gain", compoundReactant: "HCl", compoundProduct: "H₂" }
+        },
+        oxStates: {
+          "Fe": { Fe: "0" },
+          "HCl": { H: "+1", Cl: "-1" },
+          "FeCl₂": { Fe: "+2", Cl: "-1" },
+          "H₂": { H: "0" }
+        },
+        multipliers: { ox: 1, red: 1 },
+        finalCoeffs: [1, 2, 1, 1],
+        compounds: ["Fe", "HCl", "FeCl₂", "H₂"],
+        atomsList: ["Fe", "H", "Cl"],
+        hintOx: "Fe⁰ se oxida a Fe²⁺ (pierde 2 e⁻). Los 2 H⁺ (+1) del ácido ganan 2 e⁻ y forman H₂⁰.",
+        explanation: "El hierro entrega 2 e⁻ y los dos protones del HCl los aceptan para liberar hidrógeno gaseoso."
+      },
+      {
+        id: 26,
+        title: "Reacción 26: Sodio y Cloro",
+        formula: "Na + Cl₂ → NaCl",
+        difficulty: "Fácil",
+        elementsInfo: {
+          ox: { element: "Na", from: 0, to: 1, diff: 1, type: "loss", compoundReactant: "Na", compoundProduct: "NaCl" },
+          red: { element: "Cl (en Cl₂)", from: 0, to: -1, diff: 1, totalE: 2, atoms: 2, type: "gain", compoundReactant: "Cl₂", compoundProduct: "NaCl" }
+        },
+        oxStates: {
+          "Na": { Na: "0" },
+          "Cl₂": { Cl: "0" },
+          "NaCl": { Na: "+1", Cl: "-1" }
+        },
+        multipliers: { ox: 2, red: 1 },
+        finalCoeffs: [2, 1, 2],
+        compounds: ["Na", "Cl₂", "NaCl"],
+        atomsList: ["Na", "Cl"],
+        hintOx: "Na⁰ se oxida a Na⁺ (pierde 1 e⁻). Cada molécula de Cl₂⁰ gana 2 e⁻ (1 e⁻ por átomo de Cl).",
+        explanation: "Se necesitan 2 átomos de Na para entregar los 2 e⁻ que acepta 1 molécula de Cl₂."
+      },
+      {
+        id: 27,
+        title: "Reacción 27: Cobre y Nitrato de Plata",
+        formula: "Cu + AgNO₃ → Cu(NO₃)₂ + Ag",
+        difficulty: "Fácil",
+        elementsInfo: {
+          ox: { element: "Cu", from: 0, to: 2, diff: 2, type: "loss", compoundReactant: "Cu", compoundProduct: "Cu(NO₃)₂" },
+          red: { element: "Ag", from: 1, to: 0, diff: 1, type: "gain", compoundReactant: "AgNO₃", compoundProduct: "Ag" }
+        },
+        oxStates: {
+          "Cu": { Cu: "0" },
+          "AgNO₃": { Ag: "+1", N: "+5", O: "-2" },
+          "Cu(NO₃)₂": { Cu: "+2", N: "+5", O: "-2" },
+          "Ag": { Ag: "0" }
+        },
+        multipliers: { ox: 1, red: 2 },
+        finalCoeffs: [1, 2, 1, 2],
+        compounds: ["Cu", "AgNO₃", "Cu(NO₃)₂", "Ag"],
+        atomsList: ["Cu", "Ag", "N", "O"],
+        hintOx: "Cu⁰ se oxida a Cu²⁺ (pierde 2 e⁻). Cada Ag⁺ (+1) gana 1 e⁻ para formar plata metálica.",
+        explanation: "El cobre entrega 2 e⁻, por lo que se reducen 2 iones Ag⁺. El nitrato es espectador."
+      },
+      {
+        id: 28,
+        title: "Reacción 28: Combustión del Metano",
+        formula: "CH₄ + O₂ → CO₂ + H₂O",
+        difficulty: "Intermedio",
+        elementsInfo: {
+          ox: { element: "C", from: -4, to: 4, diff: 8, type: "loss", compoundReactant: "CH₄", compoundProduct: "CO₂" },
+          red: { element: "O (en O₂)", from: 0, to: -2, diff: 2, totalE: 4, atoms: 2, type: "gain", compoundReactant: "O₂", compoundProduct: "CO₂/H₂O" }
+        },
+        oxStates: {
+          "CH₄": { C: "-4", H: "+1" },
+          "O₂": { O: "0" },
+          "CO₂": { C: "+4", O: "-2" },
+          "H₂O": { H: "+1", O: "-2" }
+        },
+        multipliers: { ox: 1, red: 2 },
+        finalCoeffs: [1, 2, 1, 2],
+        compounds: ["CH₄", "O₂", "CO₂", "H₂O"],
+        atomsList: ["C", "H", "O"],
+        hintOx: "El C pasa de -4 en CH₄ a +4 en CO₂ (pierde 8 e⁻). Cada O₂⁰ gana 4 e⁻ al pasar a -2.",
+        explanation: "1 molécula de CH₄ libera 8 e⁻ y se necesitan 2 moléculas de O₂ para aceptarlos (4 e⁻ cada una)."
+      },
+      {
+        id: 29,
+        title: "Reacción 29: Hierro y Cloro",
+        formula: "Fe + Cl₂ → FeCl₃",
+        difficulty: "Fácil",
+        elementsInfo: {
+          ox: { element: "Fe", from: 0, to: 3, diff: 3, type: "loss", compoundReactant: "Fe", compoundProduct: "FeCl₃" },
+          red: { element: "Cl (en Cl₂)", from: 0, to: -1, diff: 1, totalE: 2, atoms: 2, type: "gain", compoundReactant: "Cl₂", compoundProduct: "FeCl₃" }
+        },
+        oxStates: {
+          "Fe": { Fe: "0" },
+          "Cl₂": { Cl: "0" },
+          "FeCl₃": { Fe: "+3", Cl: "-1" }
+        },
+        multipliers: { ox: 2, red: 3 },
+        finalCoeffs: [2, 3, 2],
+        compounds: ["Fe", "Cl₂", "FeCl₃"],
+        atomsList: ["Fe", "Cl"],
+        hintOx: "Fe⁰ se oxida a Fe³⁺ (pierde 3 e⁻). Cada Cl₂⁰ gana 2 e⁻ (1 e⁻ por átomo de Cl).",
+        explanation: "2 Fe pierden 6 e⁻ en total y 3 moléculas de Cl₂ ganan 6 e⁻ en total: intercambio 6:6."
+      },
+      {
+        id: 30,
+        title: "Reacción 30: Hidrógeno y Cloro",
+        formula: "H₂ + Cl₂ → HCl",
+        difficulty: "Fácil",
+        elementsInfo: {
+          ox: { element: "H", from: 0, to: 1, diff: 1, totalE: 2, atoms: 2, type: "loss", compoundReactant: "H₂", compoundProduct: "HCl" },
+          red: { element: "Cl (en Cl₂)", from: 0, to: -1, diff: 1, totalE: 2, atoms: 2, type: "gain", compoundReactant: "Cl₂", compoundProduct: "HCl" }
+        },
+        oxStates: {
+          "H₂": { H: "0" },
+          "Cl₂": { Cl: "0" },
+          "HCl": { H: "+1", Cl: "-1" }
+        },
+        multipliers: { ox: 1, red: 1 },
+        finalCoeffs: [1, 1, 2],
+        compounds: ["H₂", "Cl₂", "HCl"],
+        atomsList: ["H", "Cl"],
+        hintOx: "H₂⁰ pierde 2 e⁻ (1 e⁻ por H) y Cl₂⁰ gana 2 e⁻ (1 e⁻ por Cl).",
+        explanation: "Intercambio directo 2:2: cada molécula entrega y recibe 2 e⁻ para formar 2 HCl."
+      },
+      {
+        id: 31,
+        title: "Reacción 31: Aluminio y Ácido Sulfúrico",
+        formula: "Al + H₂SO₄ → Al₂(SO₄)₃ + H₂",
+        difficulty: "Intermedio",
+        elementsInfo: {
+          ox: { element: "Al", from: 0, to: 3, diff: 3, type: "loss", compoundReactant: "Al", compoundProduct: "Al₂(SO₄)₃" },
+          red: { element: "H", from: 1, to: 0, diff: 1, totalE: 2, atoms: 2, type: "gain", compoundReactant: "H₂SO₄", compoundProduct: "H₂" }
+        },
+        oxStates: {
+          "Al": { Al: "0" },
+          "H₂SO₄": { H: "+1", S: "+6", O: "-2" },
+          "Al₂(SO₄)₃": { Al: "+3", S: "+6", O: "-2" },
+          "H₂": { H: "0" }
+        },
+        multipliers: { ox: 2, red: 3 },
+        finalCoeffs: [2, 3, 1, 3],
+        compounds: ["Al", "H₂SO₄", "Al₂(SO₄)₃", "H₂"],
+        atomsList: ["Al", "H", "S", "O"],
+        hintOx: "Al⁰ se oxida a Al³⁺ (pierde 3 e⁻). Los 2 H⁺ de cada H₂SO₄ ganan 2 e⁻ para formar H₂⁰.",
+        explanation: "2 Al pierden 6 e⁻ en total y 3 moléculas de H₂SO₄ aportan los 6 H⁺ que ganan esos 6 e⁻."
+      },
+      {
+        id: 32,
+        title: "Reacción 32: Dióxido de Manganeso y Ácido Clorhídrico",
+        formula: "MnO₂ + HCl → MnCl₂ + Cl₂ + H₂O",
+        difficulty: "Intermedio",
+        elementsInfo: {
+          ox: { element: "Cl", from: -1, to: 0, diff: 1, totalE: 2, atoms: 2, type: "loss", compoundReactant: "HCl", compoundProduct: "Cl₂" },
+          red: { element: "Mn", from: 4, to: 2, diff: 2, type: "gain", compoundReactant: "MnO₂", compoundProduct: "MnCl₂" }
+        },
+        oxStates: {
+          "MnO₂": { Mn: "+4", O: "-2" },
+          "HCl": { H: "+1", Cl: "-1" },
+          "MnCl₂": { Mn: "+2", Cl: "-1" },
+          "Cl₂": { Cl: "0" },
+          "H₂O": { H: "+1", O: "-2" }
+        },
+        multipliers: { ox: 1, red: 1 },
+        finalCoeffs: [1, 4, 1, 1, 2],
+        compounds: ["MnO₂", "HCl", "MnCl₂", "Cl₂", "H₂O"],
+        atomsList: ["Mn", "O", "H", "Cl"],
+        hintOx: "Mn (+4) se reduce a Mn (+2) ganando 2 e⁻. Dos cloruros (-1) se oxidan a Cl₂⁰ perdiendo 2 e⁻ (los otros 2 HCl aportan los cloruros del MnCl₂).",
+        explanation: "El MnO₂ acepta 2 e⁻. De los 4 HCl, 2 se oxidan a Cl₂ y 2 aportan los iones Cl⁻ del MnCl₂."
+      },
+      {
+        id: 33,
+        title: "Reacción 33: Permanganato y Ácido Oxálico",
+        formula: "KMnO₄ + H₂C₂O₄ + H₂SO₄ → K₂SO₄ + MnSO₄ + CO₂ + H₂O",
+        difficulty: "Avanzado",
+        elementsInfo: {
+          ox: { element: "C (en H₂C₂O₄)", from: 3, to: 4, diff: 1, totalE: 2, atoms: 2, type: "loss", compoundReactant: "H₂C₂O₄", compoundProduct: "CO₂" },
+          red: { element: "Mn", from: 7, to: 2, diff: 5, type: "gain", compoundReactant: "KMnO₄", compoundProduct: "MnSO₄" }
+        },
+        oxStates: {
+          "KMnO₄": { K: "+1", Mn: "+7", O: "-2" },
+          "H₂C₂O₄": { H: "+1", C: "+3", O: "-2" },
+          "H₂SO₄": { H: "+1", S: "+6", O: "-2" },
+          "K₂SO₄": { K: "+1", S: "+6", O: "-2" },
+          "MnSO₄": { Mn: "+2", S: "+6", O: "-2" },
+          "CO₂": { C: "+4", O: "-2" },
+          "H₂O": { H: "+1", O: "-2" }
+        },
+        multipliers: { ox: 5, red: 2 },
+        finalCoeffs: [2, 5, 3, 1, 2, 10, 8],
+        compounds: ["KMnO₄", "H₂C₂O₄", "H₂SO₄", "K₂SO₄", "MnSO₄", "CO₂", "H₂O"],
+        atomsList: ["K", "Mn", "O", "H", "C", "S"],
+        hintOx: "El C pasa de +3 en el oxalato a +4 en CO₂ (cada H₂C₂O₄ pierde 2 e⁻). Mn (+7) baja a Mn (+2) ganando 5 e⁻.",
+        explanation: "5 oxalatos pierden 10 e⁻ en total y 2 permanganatos ganan 10 e⁻ en total. Es la valoración clásica del oxalato."
+      },
+      {
+        id: 34,
+        title: "Reacción 34: Dicromato y Sulfato de Hierro(II)",
+        formula: "K₂Cr₂O₇ + FeSO₄ + H₂SO₄ → Cr₂(SO₄)₃ + Fe₂(SO₄)₃ + K₂SO₄ + H₂O",
+        difficulty: "Avanzado",
+        elementsInfo: {
+          ox: { element: "Fe", from: 2, to: 3, diff: 1, type: "loss", compoundReactant: "FeSO₄", compoundProduct: "Fe₂(SO₄)₃" },
+          red: { element: "Cr", from: 6, to: 3, diff: 3, totalE: 6, atoms: 2, type: "gain", compoundReactant: "K₂Cr₂O₇", compoundProduct: "Cr₂(SO₄)₃" }
+        },
+        oxStates: {
+          "K₂Cr₂O₇": { K: "+1", Cr: "+6", O: "-2" },
+          "H₂SO₄": { H: "+1", S: "+6", O: "-2" },
+          "FeSO₄": { Fe: "+2", S: "+6", O: "-2" },
+          "Cr₂(SO₄)₃": { Cr: "+3", S: "+6", O: "-2" },
+          "Fe₂(SO₄)₃": { Fe: "+3", S: "+6", O: "-2" },
+          "K₂SO₄": { K: "+1", S: "+6", O: "-2" },
+          "H₂O": { H: "+1", O: "-2" }
+        },
+        multipliers: { ox: 6, red: 1 },
+        finalCoeffs: [1, 6, 7, 1, 3, 1, 7],
+        compounds: ["K₂Cr₂O₇", "FeSO₄", "H₂SO₄", "Cr₂(SO₄)₃", "Fe₂(SO₄)₃", "K₂SO₄", "H₂O"],
+        atomsList: ["K", "Cr", "O", "Fe", "S", "H"],
+        hintOx: "Fe²⁺ se oxida a Fe³⁺ (pierde 1 e⁻). Los 2 Cr (+6) del dicromato bajan a +3 ganando 6 e⁻ en total.",
+        explanation: "Se necesitan 6 Fe²⁺ para entregar los 6 e⁻ que acepta 1 dicromato. Es la valoración clásica del Fe²⁺."
+      },
+      {
+        id: 35,
+        title: "Reacción 35: Yoduro de Potasio y Cloro",
+        formula: "KI + Cl₂ → KCl + I₂",
+        difficulty: "Fácil",
+        elementsInfo: {
+          ox: { element: "I", from: -1, to: 0, diff: 1, totalE: 2, atoms: 2, type: "loss", compoundReactant: "KI", compoundProduct: "I₂" },
+          red: { element: "Cl (en Cl₂)", from: 0, to: -1, diff: 1, totalE: 2, atoms: 2, type: "gain", compoundReactant: "Cl₂", compoundProduct: "KCl" }
+        },
+        oxStates: {
+          "KI": { K: "+1", I: "-1" },
+          "Cl₂": { Cl: "0" },
+          "KCl": { K: "+1", Cl: "-1" },
+          "I₂": { I: "0" }
+        },
+        multipliers: { ox: 1, red: 1 },
+        finalCoeffs: [2, 1, 2, 1],
+        compounds: ["KI", "Cl₂", "KCl", "I₂"],
+        atomsList: ["K", "I", "Cl"],
+        hintOx: "2 I⁻ (-1) pierden 2 e⁻ para formar I₂⁰. Cada Cl₂⁰ gana 2 e⁻ (1 e⁻ por Cl).",
+        explanation: "El cloro, más oxidante, desplaza al yodo: intercambio 2:2."
+      },
+      {
+        id: 36,
+        title: "Reacción 36: Óxido de Hierro(III) y Monóxido de Carbono",
+        formula: "Fe₂O₃ + CO → Fe + CO₂",
+        difficulty: "Intermedio",
+        elementsInfo: {
+          ox: { element: "C", from: 2, to: 4, diff: 2, type: "loss", compoundReactant: "CO", compoundProduct: "CO₂" },
+          red: { element: "Fe", from: 3, to: 0, diff: 3, totalE: 6, atoms: 2, type: "gain", compoundReactant: "Fe₂O₃", compoundProduct: "Fe" }
+        },
+        oxStates: {
+          "Fe₂O₃": { Fe: "+3", O: "-2" },
+          "CO": { C: "+2", O: "-2" },
+          "Fe": { Fe: "0" },
+          "CO₂": { C: "+4", O: "-2" }
+        },
+        multipliers: { ox: 3, red: 1 },
+        finalCoeffs: [1, 3, 2, 3],
+        compounds: ["Fe₂O₃", "CO", "Fe", "CO₂"],
+        atomsList: ["Fe", "O", "C"],
+        hintOx: "C (+2) en CO se oxida a C (+4) en CO₂ (pierde 2 e⁻). Los 2 Fe (+3) del Fe₂O₃ bajan a Fe⁰ ganando 6 e⁻ en total.",
+        explanation: "3 moléculas de CO entregan 6 e⁻ y 1 Fe₂O₃ los acepta para producir 2 Fe metálicos. Es la reducción del alto horno."
       }
     ];
+
+    // Guarda el mejor puntaje (n.º de reacciones completadas) sin tocar récords de otros juegos
+    function saveRedoxRecord(doneCount) {
+      try {
+        const rec = JSON.parse(localStorage.getItem('qg2-records') || '{}');
+        if (!rec['redox-eo'] || doneCount > rec['redox-eo']) {
+          rec['redox-eo'] = doneCount;
+          localStorage.setItem('qg2-records', JSON.stringify(rec));
+        }
+      } catch (e) {}
+    }
 
     // Helper formatting function for subscripts
     function formatFormulaHtml(formulaStr) {
@@ -628,6 +970,9 @@
       const [feedbackMsg, setFeedbackMsg] = React.useState(null);
       const [showHelpModal, setShowHelpModal] = React.useState(false);
       const [completedSteps, setCompletedSteps] = React.useState({});
+      const [completedIds, setCompletedIds] = React.useState(() => {
+        try { return JSON.parse(localStorage.getItem('qg2-redox-eo-done') || '[]'); } catch (e) { return []; }
+      });
 
       const rxn = REACTIONS.find(r => r.id === selectedReactionId) || REACTIONS[0];
 
@@ -705,8 +1050,8 @@
         const userCoeffNums = userFinalCoeffs.map(c => parseInt(c) || 1);
         let matches = true;
         
-        for (let i = 0; i < rxn.finalCoefficients.length; i++) {
-          if (userCoeffNums[i] !== rxn.finalCoefficients[i]) {
+        for (let i = 0; i < rxn.finalCoeffs.length; i++) {
+          if (userCoeffNums[i] !== rxn.finalCoeffs[i]) {
             matches = false;
             break;
           }
@@ -715,6 +1060,12 @@
         if (matches) {
           setFeedbackMsg({ type: 'success', text: '¡Felicidades! La reacción química ha quedado completamente balanceada.' });
           setCompletedSteps(prev => ({ ...prev, 4: true }));
+          if (!completedIds.includes(rxn.id)) {
+            const next = [...completedIds, rxn.id];
+            setCompletedIds(next);
+            try { localStorage.setItem('qg2-redox-eo-done', JSON.stringify(next)); } catch (e) {}
+            saveRedoxRecord(next.length);
+          }
           
           // Trigger Confetti
           if (window.confetti) {
@@ -748,7 +1099,7 @@
             red: String(rxn.multipliers.red)
           });
         } else if (activeStep === 4) {
-          setUserFinalCoeffs(rxn.finalCoefficients.map(c => String(c)));
+          setUserFinalCoeffs(rxn.finalCoeffs.map(c => String(c)));
         }
       };
 
@@ -816,10 +1167,13 @@
                 <div class="flex items-center justify-between mb-4">
                   <h2 class="font-bold text-slate-200 text-base flex items-center gap-2">
                     <i class="fa-solid fa-list-check text-amber-400"></i>
-                    Banco de Reacciones (21)
+                    Banco de Reacciones (36)
                   </h2>
                   <span class="text-xs bg-indigo-500/20 text-indigo-300 px-2.5 py-1 rounded-full font-semibold border border-indigo-500/30">
                     {REACTIONS.length} Ejercicios
+                  </span>
+                  <span class="text-xs bg-emerald-500/20 text-emerald-300 px-2.5 py-1 rounded-full font-semibold border border-emerald-500/30">
+                    ✓ {completedIds.length} completadas
                   </span>
                 </div>
 

@@ -140,6 +140,10 @@
                 <span class="block text-slate-400">DIFICULTAD</span>
                 <span id="difficulty-badge" class="font-bold text-emerald-400 uppercase">LICENCIATURA</span>
             </div>
+            <div class="hidden sm:block text-right">
+                <span class="block text-slate-400">PUNTAJE</span>
+                <span id="score-display" class="font-bold text-amber-400">1000</span>
+            </div>
             <button id="btn-sound-toggle" class="bg-slate-800 hover:bg-slate-700 text-slate-300 p-2 rounded-lg border border-slate-700 transition" title="Activar/Desactivar Audio">
                 <i class="fa-solid fa-volume-high text-emerald-400" id="sound-icon"></i>
             </button>
@@ -206,7 +210,7 @@
 
                 <!-- Voice Hint Request Button -->
                 <button id="btn-request-hint" class="w-full md:w-auto bg-amber-950/70 hover:bg-amber-900 border border-amber-600/60 text-amber-300 text-xs font-orbitron font-bold px-3 py-2.5 rounded-lg transition flex items-center justify-center gap-2 shrink-0">
-                    <i class="fa-solid fa-lightbulb"></i> PEDIR PISTA (<span id="hints-left-count">∞</span>)
+                    <i class="fa-solid fa-lightbulb"></i> PEDIR PISTA (<span id="hints-left-count">5</span>)
                 </button>
             </div>
         </div>
@@ -299,12 +303,12 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <button onclick="game.startGame('normal')" class="bg-slate-800 hover:bg-emerald-950 border-2 border-emerald-600 text-left p-3.5 rounded-xl transition group">
                         <span class="font-orbitron font-bold text-emerald-400 block text-sm group-hover:glow-toxic">ESTUDIANTE (NORMAL)</span>
-                        <span class="text-[11px] text-slate-400 block mt-1">10 minutos. Pistas ilimitadas de S.A.M.A.E.L. Tolerancia de redondeo moderada (±1%).</span>
+                        <span class="text-[11px] text-slate-400 block mt-1">10 minutos. 5 pistas (−50 pts c/u). Tolerancia de redondeo moderada (±1%).</span>
                     </button>
 
                     <button onclick="game.startGame('hardcore')" class="bg-slate-800 hover:bg-red-950 border-2 border-red-800 text-left p-3.5 rounded-xl transition group">
                         <span class="font-orbitron font-bold text-red-400 block text-sm group-hover:glow-red">DR. FRANKENSTEIN (HARD)</span>
-                        <span class="text-[11px] text-slate-400 block mt-1">6 minutos. Solo 2 pistas. Cifras significativas estrictas. Gas ataca más rápido.</span>
+                        <span class="text-[11px] text-slate-400 block mt-1">6 minutos. Solo 2 pistas (−50 pts c/u). Cifras significativas estrictas. Gas ataca más rápido.</span>
                     </button>
                 </div>
             </div>
@@ -415,6 +419,7 @@
                 <span class="font-orbitron font-bold text-amber-400 block text-[11px]">REPORTE DE EVALUACIÓN REDOX:</span>
                 <p id="eval-accuracy" class="text-slate-300">Precisión Teórica: --%</p>
                 <p id="eval-time" class="text-slate-300">Tiempo de Escape: --:--</p>
+                <p id="eval-score" class="text-amber-300 font-bold">Puntaje: --</p>
                 <p id="eval-mastery" class="text-emerald-400 font-bold">Nivel Alcanzado: --</p>
             </div>
 
@@ -431,7 +436,7 @@
         class SoundSynthesizer {
             constructor() {
                 this.ctx = null;
-                this.enabled = true;
+                try { this.enabled = localStorage.getItem('qg2-sonido') !== 'off'; } catch(e) { this.enabled = true; }
             }
 
             init() {
@@ -601,6 +606,17 @@
                 }
                 if (statusEl) statusEl.innerText = "HABLANDO...";
 
+                // Preferencia global de sonido: con 'qg2-sonido' en 'off' no se habla,
+                // pero el subtítulo queda visible y el flujo del juego continúa
+                let globalOff = false;
+                try { globalOff = localStorage.getItem('qg2-sonido') === 'off'; } catch(e) {}
+                if (globalOff) {
+                    if (statusEl) statusEl.innerText = "SILENCIADO";
+                    if (subEl) subEl.classList.remove('pulse-sub');
+                    if (onEndCallback) setTimeout(onEndCallback, 60);
+                    return;
+                }
+
                 if (!this.synth) {
                     if (onEndCallback) onEndCallback();
                     return;
@@ -723,8 +739,8 @@
                     // Dichromatometry in acidic medium: K2Cr2O7 + Na2S2O3 + H2SO4 ... -> Cr2(SO4)3
                     reactionData = {
                         name: "Oxidación por Dicromato en Medio Ácido",
-                        equation: "a K₂Cr₂O₇ + b Na₂S₂O₃ + c H₂SO₄ → d Cr₂(SO₄)₃ + e Na₂S₄O₆ + f K₂SO₄ + g H₂O",
-                        coeffs: { a: 1, b: 6, c: 7, d: 1, e: 3, f: 1, g: 7 },
+                        equation: "a K₂Cr₂O₇ + b Na₂S₂O₃ + c H₂SO₄ → d Cr₂(SO₄)₃ + e Na₂S₄O₆ + f K₂SO₄ + g H₂O + h Na₂SO₄",
+                        coeffs: { a: 1, b: 6, c: 7, d: 1, e: 3, f: 1, g: 7, h: 3 },
                         oxidized: "S (en Na₂S₂O₃)",
                         reduced: "Cr (en K₂Cr₂O₇)",
                         oxidizingAgent: "K2Cr2O7",
@@ -1003,13 +1019,27 @@
                 this.currentPuzzleData = null;
                 this.errorsCount = 0;
                 this.startTime = 0;
+                this.score = 1000;       // base + 200 por sala − 50 por pista − 25 por error + tiempo restante al ganar
+                this.hintStepIndex = 0;  // paso actual de la pista ion-electrón en la sala
 
                 this.bindUIEvents();
+                this.applyGlobalSoundPref();
+                window.addEventListener('storage', (e) => { if (e.key === 'qg2-sonido') this.applyGlobalSoundPref(); });
+            }
+
+            // Preferencia global de sonido ('qg2-sonido'): 'off' silencia efectos y voz
+            applyGlobalSoundPref() {
+                let off = false;
+                try { off = localStorage.getItem('qg2-sonido') === 'off'; } catch(e) {}
+                this.sound.enabled = !off;
+                const icon = document.getElementById('sound-icon');
+                if (icon) icon.className = this.sound.enabled ? "fa-solid fa-volume-high text-emerald-400" : "fa-solid fa-volume-xmark text-slate-500";
             }
 
             bindUIEvents() {
                 document.getElementById('btn-sound-toggle').addEventListener('click', () => {
                     this.sound.enabled = !this.sound.enabled;
+                    try { localStorage.setItem('qg2-sonido', this.sound.enabled ? 'on' : 'off'); } catch(e) {}
                     const icon = document.getElementById('sound-icon');
                     icon.className = this.sound.enabled ? "fa-solid fa-volume-high text-emerald-400" : "fa-solid fa-volume-xmark text-slate-500";
                 });
@@ -1040,11 +1070,14 @@
             startGame(diff) {
                 this.difficulty = diff;
                 this.timeRemaining = diff === 'hardcore' ? 360 : 600;
-                this.hintsLeft = diff === 'hardcore' ? 2 : Infinity;
+                this.hintsLeft = diff === 'hardcore' ? 2 : 5;
+                this.score = 1000;
+                this.hintStepIndex = 0;
+                this.updateScoreDisplay();
                 this.startTime = Date.now();
 
                 document.getElementById('difficulty-badge').innerText = diff.toUpperCase();
-                document.getElementById('hints-left-count').innerText = this.hintsLeft === Infinity ? '∞' : this.hintsLeft;
+                document.getElementById('hints-left-count').innerText = this.hintsLeft;
                 document.getElementById('modal-start').classList.add('hidden');
 
                 // Add initial tools to inventory
@@ -1073,6 +1106,21 @@
                         this.gameOver(false, "El gas tóxico ha saturado completamente tus pulmones. Colapso biológico imminente.");
                     }
                 }, 1000);
+            }
+
+            updateScoreDisplay() {
+                const el = document.getElementById('score-display');
+                if (el) el.innerText = this.score;
+            }
+
+            // Récord: mejor puntaje en 'qg2-records' (solo se actualiza este juego)
+            saveBestRecord(score) {
+                try {
+                    const recs = JSON.parse(localStorage.getItem('qg2-records') || '{}');
+                    const prev = typeof recs['samael'] === 'number' ? recs['samael'] : 0;
+                    if (score > prev) { recs['samael'] = score; localStorage.setItem('qg2-records', JSON.stringify(recs)); return score; }
+                    return prev;
+                } catch(e) { return score; }
             }
 
             updateTimerGUI() {
@@ -1186,6 +1234,7 @@
             }
 
             inspectCurrentRoomPuzzle() {
+                this.hintStepIndex = 0; // cada sala empieza sus pasos de pista desde el primero
                 const modal = document.getElementById('modal-puzzle');
                 const title = document.getElementById('puzzle-title');
                 const tag = document.getElementById('puzzle-room-tag');
@@ -1348,6 +1397,8 @@
             }
 
             onPuzzleSuccess(msg) {
+                this.score += 200;
+                this.updateScoreDisplay();
                 this.sound.playSuccess();
                 this.closePuzzleModal();
 
@@ -1363,6 +1414,8 @@
 
             onPuzzleFailure(reason) {
                 this.errorsCount++;
+                this.score = Math.max(0, this.score - 25);
+                this.updateScoreDisplay();
                 this.sound.playExplosion();
                 this.sound.playFailure();
                 
@@ -1380,25 +1433,60 @@
                 this.voice.speak(`${randomTaunt} ${reason}`);
             }
 
+            // Pasos de pista (método ion-electrón) por sala; se revelan uno a uno
+            getHintSteps() {
+                if (!this.currentPuzzleData) return ["Examina detenidamente las unidades de masa y masa molar."];
+                if (this.currentRoom === 1) {
+                    const hs = this.currentPuzzleData.hints || [];
+                    return [
+                        hs[0] || "Asigna al oxígeno el número de oxidación −2.",
+                        hs[1] || "La suma de los números de oxidación debe igualar la carga total de la especie.",
+                        "El código es la concatenación de los dos números de oxidación, sin signo ni espacios."
+                    ];
+                }
+                if (this.currentRoom === 2) {
+                    if (this.chosenRoute === 'A') {
+                        return [
+                            "Paso 1 (reducción): el Mn pasa de +7 a +2, gana 5 e⁻: MnO₄⁻ + 8H⁺ + 5e⁻ → Mn²⁺ + 4H₂O.",
+                            "Paso 2 (oxidación): el Fe pasa de +2 a +3, pierde 1 e⁻: Fe²⁺ → Fe³⁺ + e⁻. Multiplica esta semirreacción por 5 para igualar los electrones.",
+                            "Paso 3 (suma): al sumar, los electrones se cancelan: a = 2, b = 10, c = 8 y se transfieren 10 e⁻ en total."
+                        ];
+                    }
+                    return [
+                        "Paso 1 (reducción): cada Cr pasa de +6 a +3, gana 3 e⁻; con 2 átomos de Cr son 6 e⁻: Cr₂O₇²⁻ + 14H⁺ + 6e⁻ → 2Cr³⁺ + 7H₂O.",
+                        "Paso 2 (oxidación): 2 S₂O₃²⁻ → S₄O₆²⁻ + 2e⁻ (cada tiosulfato pierde 1 e⁻). Multiplica por 3 para igualar los 6 e⁻.",
+                        "Paso 3 (suma): al sumar, los electrones se cancelan: a = 1, b = 6, c = 7 y se transfieren 6 e⁻ en total."
+                    ];
+                }
+                if (this.currentRoom === 3) {
+                    return [
+                        this.currentPuzzleData.hint || "Calcula los moles dividiendo cada masa entre su masa molar.",
+                        "Paso 2: divide los moles de cada reactivo entre su coeficiente (KMnO₄ entre 2 y FeSO₄ entre 10); el cociente menor es el reactivo limitante.",
+                        "Paso 3: la masa en exceso es (moles iniciales del reactivo en exceso − moles consumidos) × su masa molar."
+                    ];
+                }
+                return [
+                    this.currentPuzzleData.hint || "1 mol de Cu produce 1 mol de Cu(NO₃)₂.",
+                    "Paso 2: masa real = masa teórica × (rendimiento / 100)."
+                ];
+            }
+
             requestVoiceHint() {
                 if (this.hintsLeft <= 0) {
                     this.voice.speak("No te quedan más pistas de asistencia en tu transmisor.");
                     return;
                 }
 
-                if (this.hintsLeft !== Infinity) {
-                    this.hintsLeft--;
-                    document.getElementById('hints-left-count').innerText = this.hintsLeft;
-                }
+                this.hintsLeft--;
+                document.getElementById('hints-left-count').innerText = this.hintsLeft;
+                this.score = Math.max(0, this.score - 50);
+                this.updateScoreDisplay();
 
-                let hint = "Examina detenidamente las unidades de masa y masa molar.";
-                if (this.currentPuzzleData && this.currentPuzzleData.hint) {
-                    hint = this.currentPuzzleData.hint;
-                } else if (this.currentPuzzleData && this.currentPuzzleData.hints) {
-                    hint = this.currentPuzzleData.hints[0];
-                }
+                const steps = this.getHintSteps();
+                const step = steps[Math.min(this.hintStepIndex, steps.length - 1)];
+                this.hintStepIndex++;
 
-                this.voice.speak(`Pista de S.A.M.A.E.L.: ${hint}`);
+                this.voice.speak(`Pista de S.A.M.A.E.L. (−50 puntos): ${step}`);
             }
 
             promptRouteChoice() {
@@ -1453,6 +1541,15 @@
 
                 document.getElementById('eval-accuracy').innerText = `Precisión Teórica: ${accuracy}%`;
                 document.getElementById('eval-time').innerText = `Tiempo Total: ${elapsedMins}m ${elapsedSecsLeft}s`;
+
+                let finalScore = this.score;
+                if (isWin) {
+                    finalScore = this.score + this.timeRemaining;
+                    const best = this.saveBestRecord(finalScore);
+                    document.getElementById('eval-score').innerText = `Puntaje: ${finalScore} pts (récord: ${best} pts)`;
+                } else {
+                    document.getElementById('eval-score').innerText = `Puntaje: ${finalScore} pts`;
+                }
 
                 let mastery = "Técnico Químico Jr.";
                 if (accuracy >= 90 && isWin) mastery = "Catedrático Senior en Redox";

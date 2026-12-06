@@ -56,6 +56,11 @@
   .act-card.soon { opacity: .65; cursor: pointer; }
   #viewer-frame { width: 100%; height: calc(100dvh - 180px); min-height: 600px; border: 0; background: #0b0f0c; display: block; }
   @media (max-width: 768px) { #viewer-frame { height: calc(100dvh - 250px); } }
+  /* Indicador de carga sobre el visor (juegos pesados). Fondo oscuro igual que el marco. */
+  .viewer-wrap { position: relative; }
+  .viewer-loading { position: absolute; inset: 0; background: #0b0f0c; color: #e2e8f0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .75rem; z-index: 5; font-size: .95rem; }
+  .spinner { width: 2.5rem; height: 2.5rem; border: .3rem solid #334155; border-top-color: #34d399; border-radius: 50%; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
   .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 1rem; }
   .modal-card { background: #fff; color: #1e293b; border-radius: .75rem; padding: 1.25rem; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
   .modal-card input[type="text"] { width: 100%; padding: .55rem .7rem; border: 1px solid #cbd5e1; border-radius: .5rem; font-size: 1rem; margin-top: .25rem; }
@@ -107,7 +112,7 @@
     <span class="chip hide-mobile" title="Días consecutivos visitando el hub">🔥 <b id="streak-text">0</b></span>
     <button id="student-chip" class="icon-btn" onclick="openStudentModal()" title="Tu perfil">👤 <span id="student-name-label">Mi perfil</span></button>
     <button id="theme-btn" class="icon-btn" onclick="toggleTheme()" title="Modo oscuro / claro">🌙</button>
-    <button class="icon-btn" onclick="openTeacherPanel()" title="Panel del profesor">👩‍🏫 <span class="hide-mobile">Profesor</span></button>
+    <button id="sound-btn" class="icon-btn" onclick="toggleSound()" title="Sonido activado (tocar para silenciar)">🔊</button>
   </div>
 </header>
 
@@ -116,9 +121,9 @@
   <!-- Menú lateral -->
   <nav id="sidebar" class="sidebar">
     <button onclick="showHome()" class="nav-item" style="font-weight:700">🏠 Inicio</button>
-    <button onclick="openTeacherPanel()" class="nav-item">👩‍🏫 Panel del profesor</button>
     <div id="nav-modules" style="margin-top:.5rem"></div>
     <p class="muted" style="font-size:.75rem;margin:1rem .25rem 0">Tu avance se guarda en este navegador. Los datos no se envían a ningún servidor.</p>
+    <p style="font-size:.75rem;margin:1rem .25rem 0"><a href="panel-docente.html" style="color:#94a3b8;text-decoration:none">👩‍🏫 Docente</a></p>
   </nav>
 
   <!-- Contenido -->
@@ -128,6 +133,11 @@
     <section id="home-view">
       <div id="continue-box" class="card view-hidden" style="margin-bottom:1rem;border-color:#059669"></div>
       <div id="escape-badge-box" class="card view-hidden" style="margin-bottom:1rem;border-color:#7c3aed"></div>
+      <div class="card" style="margin-bottom:1rem;border-color:#0f766e">
+        <b>🔀 Repaso mezclado</b>
+        <p class="muted" style="font-size:.875rem;margin:.25rem 0 .75rem">10 preguntas al azar tomadas de los exámenes de todos los módulos. Perfecto para repasar antes del examen: cada repaso trae preguntas distintas.</p>
+        <button class="btn btn-teal" onclick="startMixedReview()">Empezar repaso</button>
+      </div>
       <h2 style="font-size:1.25rem;font-weight:700;margin:.25rem 0">Ruta de aprendizaje</h2>
       <p class="muted" style="font-size:.875rem;margin:0 0 1rem">Sigue los módulos en orden o entra directo al tema que quieras practicar. Cada actividad se abre aquí mismo, en esta página.</p>
       <div id="home-modules" style="display:grid;gap:1rem"></div>
@@ -142,8 +152,12 @@
         <button id="done-btn" onclick="toggleDone()" class="btn btn-primary">✓ Marcar completada</button>
         <a id="open-new-tab" href="#" target="_blank" rel="noopener" class="btn">Abrir en pestaña nueva ↗</a>
       </div>
-      <div class="card" style="padding:0;overflow:hidden">
+      <div class="card viewer-wrap" style="padding:0;overflow:hidden">
         <iframe id="viewer-frame" title="Actividad" allowfullscreen></iframe>
+        <div id="viewer-loading" class="viewer-loading view-hidden" aria-live="polite">
+          <div class="spinner"></div>
+          <div id="viewer-loading-text">Cargando…</div>
+        </div>
         <div id="soon-box" class="view-hidden" style="padding:2.5rem 1.5rem;text-align:center">
           <div style="font-size:2.5rem">🚧</div>
           <h3 style="font-size:1.15rem;font-weight:700;margin:.5rem 0">Esta actividad llega pronto</h3>
@@ -182,24 +196,6 @@
   </div>
 </div>
 
-<!-- Modal: panel del profesor -->
-<div id="teacher-modal" class="modal-overlay view-hidden">
-  <div class="modal-card" style="max-width:640px">
-    <h3 style="margin:0;font-size:1.15rem;font-weight:700">👩‍🏫 Panel del profesor</h3>
-    <p class="muted" style="font-size:.85rem">Estos datos son <b>solo de este navegador</b>: no hay servidor ni cuentas. El avance que ves aquí es el de quien usa este dispositivo.</p>
-    <label for="group-code">Código de grupo</label>
-    <input type="text" id="group-code" placeholder="Ej. D04" oninput="saveGroupCode(this.value)">
-    <div style="margin-top:.75rem">
-      <button class="btn" onclick="copyGroupLink()">🔗 Copiar enlace con el grupo</button>
-      <button class="btn btn-primary" onclick="exportCSV()">⬇ Exportar CSV</button>
-    </div>
-    <div id="teacher-table"></div>
-    <div style="display:flex;justify-content:flex-end;margin-top:1rem">
-      <button class="btn" onclick="closeTeacherPanel()">Cerrar</button>
-    </div>
-  </div>
-</div>
-
 <div id="toast" class="view-hidden"></div>
 
 <script>
@@ -230,9 +226,11 @@ const ACTIVITIES = [
 ];
 
 const ESCAPE_ROUTE = ['asylum-alg', 'asylum-eo', 'samael'];
-const EXAM_MODULES = ['m1', 'm2', 'm3', 'm4'];
+/* Juegos pesados: muestran indicador de carga y se precargan al entrar a su módulo. */
+const HEAVY_ACTIVITIES = ['asylum-alg', 'asylum-eo', 'terror'];
+const EXAM_MODULES = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'];
 
-/* Exámenes: 5 preguntas por módulo (20 en total). Todas verificadas. */
+/* Exámenes: 5 preguntas por módulo (30 en total). Todas verificadas. */
 const EXAMS = {
   m1: [
     { q: 'Un átomo tiene 11 protones y 12 neutrones. ¿Cuál es su número atómico (Z) y su número de masa (A)?', o: ['Z = 11, A = 23', 'Z = 12, A = 11', 'Z = 11, A = 12', 'Z = 23, A = 11'], a: 0, e: 'Z es el número de protones (11) y A = protones + neutrones = 11 + 12 = 23. Es el sodio.' },
@@ -261,6 +259,20 @@ const EXAMS = {
     { q: 'Con Kb del agua = 0.512 °C·kg/mol, ¿cuánto aumenta el punto de ebullición de una disolución 1.0 m (no electrolito)?', o: ['0.256 °C', '0.512 °C', '1.86 °C', '2.0 °C'], a: 1, e: 'ΔTb = Kb · m = 0.512 × 1.0 = 0.512 °C.' },
     { q: '¿Cuál es la presión osmótica de una disolución 1.0 mol/L a 300 K? (R = 0.082 atm·L/mol·K)', o: ['0.27 atm', '2.46 atm', '24.6 atm', '246 atm'], a: 2, e: 'π = MRT = 1.0 × 0.082 × 300 = 24.6 atm.' },
     { q: 'Con Kf del agua = 1.86 °C·kg/mol, ¿a qué temperatura congela una disolución acuosa 1.0 m (no electrolito)?', o: ['0 °C', '−0.93 °C', '−1.86 °C', '−3.72 °C'], a: 2, e: 'ΔTf = Kf · m = 1.86 °C, así que congela a 0 − 1.86 = −1.86 °C.' },
+  ],
+  m5: [
+    { q: '¿Cuál es el pH de una disolución de HCl 0.01 M (ácido fuerte, disociación completa)?', o: ['1.00', '2.00', '7.00', '12.00'], a: 1, e: '[H⁺] = 0.01 M, así que pH = −log(0.01) = 2.00. Es el mismo valor que calcula el simulador de pH.' },
+    { q: '¿Cuál es el pH aproximado del ácido acético 0.1 M (Ka = 1.8 × 10⁻⁵)?', o: ['1.00', '2.87', '4.74', '7.00'], a: 1, e: 'x ≈ √(Ka · C) = √(1.8 × 10⁻⁵ × 0.1) = 1.34 × 10⁻³ M, así que pH = −log(1.34 × 10⁻³) ≈ 2.87.' },
+    { q: '¿Cuál es el pH de una disolución de NaOH 0.01 M (base fuerte)?', o: ['2.00', '7.00', '10.00', '12.00'], a: 3, e: '[OH⁻] = 0.01 M, así que pOH = −log(0.01) = 2.00 y pH = 14 − pOH = 12.00.' },
+    { q: 'Una disolución tiene pH = 3. ¿Cuál es su [H⁺]?', o: ['1 × 10⁻³ M', '3 × 10⁻⁷ M', '1 × 10⁻¹¹ M', '3 M'], a: 0, e: '[H⁺] = 10^(−pH) = 10⁻³ M.' },
+    { q: 'Una disolución tiene pOH = 4. ¿Cuál es su pH a 25 °C?', o: ['4', '7', '10', '14'], a: 2, e: 'A 25 °C, pH + pOH = 14, así que pH = 14 − 4 = 10: es básica.' },
+  ],
+  m6: [
+    { q: 'Un sistema no está en equilibrio y Q < K. ¿Hacia dónde se desplaza la reacción neta?', o: ['Hacia la izquierda (hacia los reactivos)', 'Hacia la derecha (hacia los productos)', 'No se desplaza', 'Se detiene por completo'], a: 1, e: 'Como Q < K, faltan productos: la reacción neta avanza hacia la derecha hasta que Q = K.' },
+    { q: 'Para la reacción A + B ⇌ C, ¿cuál es la expresión de Kc?', o: ['Kc = [A][B] / [C]', 'Kc = [C] / ([A][B])', 'Kc = [A] + [B] − [C]', 'Kc = [C]² / ([A][B])'], a: 1, e: 'Kc es productos entre reactivos, con los coeficientes como exponentes: Kc = [C] / ([A][B]).' },
+    { q: 'Para N₂ + 3H₂ ⇌ 2NH₃ con K = 0.5: si [N₂] = 1 M, [H₂] = 1 M y [NH₃] = 1 M, ¿cuánto vale Q y hacia dónde se desplaza el sistema?', o: ['Q = 0.5, en equilibrio', 'Q = 1.0, hacia la izquierda', 'Q = 1.0, hacia la derecha', 'Q = 3.0, hacia la derecha'], a: 1, e: 'Q = [NH₃]² / ([N₂][H₂]³) = 1² / (1 × 1³) = 1.0. Como Q = 1.0 > K = 0.5, hay exceso de productos y el sistema retrocede hacia la izquierda.' },
+    { q: 'Para A + B ⇌ C, en el equilibrio [A] = 0.5 M, [B] = 0.5 M y [C] = 0.25 M. ¿Cuánto vale Kc?', o: ['0.25', '0.5', '1.0', '2.0'], a: 2, e: 'Kc = [C] / ([A][B]) = 0.25 / (0.5 × 0.5) = 0.25 / 0.25 = 1.0.' },
+    { q: 'Para N₂ + 3H₂ ⇌ 2NH₃, ¿qué pasa si se aumenta la presión (se reduce el volumen)?', o: ['Se desplaza a la izquierda: hay más moles de gas en los reactivos', 'Se desplaza a la derecha: hay menos moles de gas en los productos', 'No se desplaza: la presión no afecta al equilibrio', 'K cambia y el sistema se queda igual'], a: 1, e: 'Hay 4 mol de gas en reactivos y 2 mol en productos. Al aumentar la presión, el sistema se desplaza hacia donde hay menos moles de gas: a la derecha.' },
   ],
 };
 
@@ -338,6 +350,33 @@ function isAvailable(a) {
   return true;
 }
 
+/* ================= Sonido global ================= */
+/* La clave 'qg2-sonido' ('on'/'off') la leen también los juegos. Por defecto 'on'. */
+const SOUND_KEY = 'qg2-sonido';
+function soundOn() {
+  try { return localStorage.getItem(SOUND_KEY) !== 'off'; } catch (e) { return true; }
+}
+function applySound() {
+  const btn = document.getElementById('sound-btn');
+  if (!btn) return;
+  btn.textContent = soundOn() ? '🔊' : '🔇';
+  btn.title = soundOn() ? 'Sonido activado (tocar para silenciar)' : 'Sonido silenciado (tocar para activar)';
+}
+function toggleSound() {
+  try { localStorage.setItem(SOUND_KEY, soundOn() ? 'off' : 'on'); } catch (e) {}
+  applySound();
+  showToast(soundOn() ? 'Sonido activado' : 'Sonido silenciado');
+}
+
+/* ================= Récords por juego ================= */
+/* Los juegos guardan su mejor puntaje en localStorage 'qg2-records' como JSON {gameId: mejorPuntaje}. */
+function getRecords() {
+  try {
+    const r = JSON.parse(localStorage.getItem('qg2-records') || '{}');
+    return (r && typeof r === 'object') ? r : {};
+  } catch (e) { return {}; }
+}
+
 /* ================= Tema oscuro ================= */
 function applyTheme() {
   document.documentElement.classList.toggle('dark', store.theme === 'dark');
@@ -413,6 +452,7 @@ function renderNav() {
 
 function renderHome() {
   renderHeader();
+  const records = getRecords();
   // Continuar donde ibas
   const cb = document.getElementById('continue-box');
   const last = store.lastActivity ? activityById(store.lastActivity) : null;
@@ -458,6 +498,7 @@ function renderHome() {
             '<span class="badge ' + badgeColor(a.type) + '">' + a.type + '</span>' + levelBadge(a) + soonBadge(a) +
             '<span style="display:block;font-weight:600;font-size:.875rem;margin-top:.35rem">' + mark(a.id) + a.title + '</span>' +
             '<span style="display:block;font-size:.75rem;color:#64748b;margin-top:.15rem">' + a.desc + '</span>' +
+            (records[a.id] != null ? '<span style="display:block;font-size:.75rem;color:#059669;font-weight:700;margin-top:.25rem">🏆 Récord: ' + records[a.id] + '</span>' : '') +
           '</button>').join('') +
       '</div>' + examHtml +
     '</div>';
@@ -476,6 +517,7 @@ function hideAllViews() {
 function showHome() {
   currentId = null; currentExam = null;
   document.getElementById('viewer-frame').src = 'about:blank';
+  hideViewerLoading();
   hideAllViews();
   document.getElementById('home-view').classList.remove('view-hidden');
   updateURL(null);
@@ -485,6 +527,7 @@ function showHome() {
 function openActivity(id) {
   const a = activityById(id);
   if (!a) return;
+  prefetchHeavy(a.module);
   // Actividades nuevas: si aún no se comprobó si el archivo existe, comprobarlo antes de abrir.
   if ((a.module === 'm5' || a.module === 'm6') && availability[a.id] === undefined) {
     fetch(a.path, { method: 'HEAD' }).then(r => { availability[a.id] = r.ok; openActivity(id); })
@@ -501,6 +544,7 @@ function openActivity(id) {
   closeSidebarMobile();
   if (!isAvailable(a)) {
     // La actividad nueva aún no existe: mensaje amable en vez de un iframe roto.
+    hideViewerLoading();
     document.getElementById('viewer-frame').classList.add('view-hidden');
     document.getElementById('soon-box').classList.remove('view-hidden');
     document.getElementById('done-btn').disabled = true;
@@ -516,6 +560,8 @@ function openActivity(id) {
   if (!store.visited[id]) store.visited[id] = todayStr();
   store.lastActivity = id;
   saveStore();
+  if (HEAVY_ACTIVITIES.includes(id)) showViewerLoading(a.title);
+  else hideViewerLoading();
   document.getElementById('viewer-frame').src = a.path;
   updateURL(id);
   updateDoneBtn();
@@ -549,7 +595,7 @@ function startExam(mid) {
   const m = moduleById(mid);
   if (!m || !EXAMS[mid]) return;
   currentExam = mid;
-  examState = { mid, idx: 0, score: 0, answered: false };
+  examState = { mid, mixed: false, questions: EXAMS[mid], idx: 0, score: 0, answered: false };
   hideAllViews();
   document.getElementById('exam-view').classList.remove('view-hidden');
   document.getElementById('exam-title').textContent = '📝 Examen del módulo ' + m.num + ' · ' + m.title;
@@ -557,12 +603,37 @@ function startExam(mid) {
   renderExamQuestion();
   window.scrollTo({ top: 0 });
 }
+
+/* Repaso mezclado: 10 preguntas al azar de los bancos de exámenes de todos los módulos. */
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+function startMixedReview() {
+  const pool = [];
+  EXAM_MODULES.forEach(mid => {
+    (EXAMS[mid] || []).forEach(q => pool.push(Object.assign({}, q, { module: mid })));
+  });
+  currentExam = 'repaso';
+  examState = { mid: null, mixed: true, questions: shuffle(pool).slice(0, 10), idx: 0, score: 0, answered: false };
+  hideAllViews();
+  document.getElementById('exam-view').classList.remove('view-hidden');
+  document.getElementById('exam-title').textContent = '🔀 Repaso mezclado · 10 preguntas de todos los módulos';
+  closeSidebarMobile();
+  renderExamQuestion();
+  window.scrollTo({ top: 0 });
+}
 function renderExamQuestion() {
-  const qs = EXAMS[examState.mid];
+  const qs = examState.questions;
   const q = qs[examState.idx];
   examState.answered = false;
+  const modTag = examState.mixed && q.module ? ' · ' + moduleById(q.module).title : '';
   document.getElementById('exam-body').innerHTML =
-    '<p class="muted" style="font-size:.85rem;margin:0">Pregunta ' + (examState.idx + 1) + ' de ' + qs.length + ' · Aciertos: ' + examState.score + '</p>' +
+    '<p class="muted" style="font-size:.85rem;margin:0">Pregunta ' + (examState.idx + 1) + ' de ' + qs.length + ' · Aciertos: ' + examState.score + modTag + '</p>' +
     '<h3 style="font-size:1.05rem;font-weight:700;margin:.5rem 0">' + q.q + '</h3>' +
     '<div id="exam-options">' + q.o.map((opt, i) =>
       '<button class="opt-btn" onclick="answerExam(' + i + ')">' + opt + '</button>').join('') + '</div>' +
@@ -571,7 +642,7 @@ function renderExamQuestion() {
 function answerExam(i) {
   if (examState.answered) return;
   examState.answered = true;
-  const qs = EXAMS[examState.mid];
+  const qs = examState.questions;
   const q = qs[examState.idx];
   const btns = document.querySelectorAll('#exam-options .opt-btn');
   btns.forEach((b, j) => {
@@ -588,15 +659,31 @@ function answerExam(i) {
     '<button class="btn btn-primary" onclick="nextExamQuestion()">' + (examState.idx + 1 < qs.length ? 'Siguiente pregunta →' : 'Ver resultado') + '</button>';
 }
 function nextExamQuestion() {
-  const qs = EXAMS[examState.mid];
+  const qs = examState.questions;
   if (examState.idx + 1 < qs.length) {
     examState.idx += 1;
     renderExamQuestion();
   } else finishExam();
 }
 function finishExam() {
-  const mid = examState.mid, score = examState.score, total = EXAMS[mid].length;
+  const score = examState.score, total = examState.questions.length;
   const passed = score >= Math.ceil(total * 0.6);
+  if (examState.mixed) {
+    // El repaso mezclado no se guarda como examen de módulo: es solo práctica.
+    document.getElementById('exam-body').innerHTML =
+      '<div style="text-align:center;padding:1rem 0">' +
+        '<div style="font-size:2.5rem">' + (passed ? '🎉' : '📚') + '</div>' +
+        '<h3 style="font-size:1.25rem;font-weight:700">Resultado: ' + score + ' de ' + total + ' (' + Math.round(score / total * 100) + '%)</h3>' +
+        '<p>' + (passed ? '¡Buen repaso! Aprobaste el mezclado de todos los módulos.' : 'Te faltó un poco para el 60%. Repasa los módulos y vuelve a intentarlo: cada repaso trae preguntas distintas.') + '</p>' +
+        '<div style="display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap">' +
+          '<button class="btn btn-primary" onclick="startMixedReview()">🔀 Repetir repaso</button>' +
+          '<button class="btn" onclick="showHome()">Volver a la ruta</button>' +
+        '</div>' +
+      '</div>';
+    renderNav(); renderHome();
+    return;
+  }
+  const mid = examState.mid;
   store.exams[mid] = { score, total, passed, date: todayStr() };
   saveStore();
   const m = moduleById(mid);
@@ -638,56 +725,30 @@ function saveStudent() {
   showToast(name ? 'Guardado: ' + name : 'Perfil guardado');
 }
 
-/* ================= Panel del profesor ================= */
-function openTeacherPanel() {
-  document.getElementById('group-code').value = store.group || '';
-  renderTeacherTable();
-  document.getElementById('teacher-modal').classList.remove('view-hidden');
-}
-function closeTeacherPanel() { document.getElementById('teacher-modal').classList.add('view-hidden'); }
-function saveGroupCode(v) { store.group = v.trim(); saveStore(); }
-function renderTeacherTable() {
-  const rows = MODULES.map(m => {
-    const acts = ACTIVITIES.filter(a => a.module === m.id);
-    const done = acts.filter(a => store.done[a.id]).length;
-    const ex = store.exams[m.id];
-    const exTxt = ex ? (ex.passed ? '✅ ' + ex.score + '/' + ex.total : ex.score + '/' + ex.total + ' (no aprobado)') : '—';
-    return '<tr><td>' + m.num + ' · ' + m.title + '</td><td>' + done + ' / ' + acts.length + '</td><td>' + exTxt + '</td></tr>';
-  }).join('');
-  const totalDone = Object.keys(store.done).length;
-  document.getElementById('teacher-table').innerHTML =
-    '<table class="data"><thead><tr><th>Módulo</th><th>Actividades</th><th>Examen</th></tr></thead><tbody>' + rows + '</tbody></table>' +
-    '<p class="muted" style="font-size:.85rem;margin-top:.5rem">Total: ' + totalDone + ' de ' + ACTIVITIES.length + ' actividades completadas · ' + points() + ' puntos · Racha: ' + store.streak.count + ' día(s).' +
-    (store.student.name ? ' Estudiante: ' + store.student.name + (store.student.code ? ' (' + store.student.code + ')' : '') + '.' : '') +
-    (store.group ? ' Grupo: ' + store.group + '.' : '') + '</p>';
-}
-function exportCSV() {
-  const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-  const lines = [['Actividad', 'Módulo', 'Tipo', 'Estado', 'Fecha'].map(esc).join(',')];
-  ACTIVITIES.forEach(a => {
-    const estado = store.done[a.id] ? 'Completada' : (store.visited[a.id] ? 'Visitada' : 'Pendiente');
-    const fecha = store.done[a.id] || store.visited[a.id] || '';
-    lines.push([a.title, moduleById(a.module).title, a.type, estado, fecha].map(esc).join(','));
+/* ================= Carga de juegos pesados ================= */
+/* Al entrar a un módulo se precargan las páginas de sus juegos pesados (Asylum y Terror). */
+const prefetched = new Set();
+function prefetchHeavy(moduleId) {
+  ACTIVITIES.filter(a => a.module === moduleId && HEAVY_ACTIVITIES.includes(a.id)).forEach(a => {
+    if (prefetched.has(a.path)) return;
+    prefetched.add(a.path);
+    const l = document.createElement('link');
+    l.rel = 'prefetch';
+    l.href = a.path;
+    document.head.appendChild(l);
   });
-  EXAM_MODULES.forEach(mid => {
-    const ex = store.exams[mid];
-    const m = moduleById(mid);
-    lines.push(['Examen del módulo ' + m.num, m.title, 'Examen', ex ? (ex.passed ? 'Aprobado' : 'Intentado') : 'Pendiente', ex ? ex.date : ''].map(esc).join(','));
-  });
-  const blob = new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'avance-quimica-general.csv';
-  document.body.appendChild(link); link.click(); document.body.removeChild(link);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  showToast('CSV descargado');
 }
-function copyGroupLink() {
-  const code = (document.getElementById('group-code').value || '').trim();
-  if (!code) { showToast('Escribe primero un código de grupo'); return; }
-  store.group = code; saveStore();
-  copyText(location.origin + location.pathname + '?grupo=' + encodeURIComponent(code), 'Enlace con el grupo copiado');
+let loadingTimer = null;
+function showViewerLoading(name) {
+  const box = document.getElementById('viewer-loading');
+  document.getElementById('viewer-loading-text').textContent = 'Cargando ' + name + '…';
+  box.classList.remove('view-hidden');
+  clearTimeout(loadingTimer);
+  loadingTimer = setTimeout(hideViewerLoading, 20000); // por si el evento load no llega
+}
+function hideViewerLoading() {
+  clearTimeout(loadingTimer);
+  document.getElementById('viewer-loading').classList.add('view-hidden');
 }
 
 /* ================= Menú móvil ================= */
@@ -700,10 +761,12 @@ document.getElementById('menu-btn').addEventListener('click', () => {
 
 /* ================= Inicio ================= */
 applyTheme();
+applySound();
+document.getElementById('viewer-frame').addEventListener('load', hideViewerLoading);
 renderNav();
 renderHome();
 
-// Si la URL trae ?grupo=, se guarda para el panel del profesor.
+// Si la URL trae ?grupo=, se guarda para el panel docente (panel-docente.html).
 const params = new URLSearchParams(location.search);
 if (params.get('grupo')) { store.group = params.get('grupo'); saveStore(); }
 

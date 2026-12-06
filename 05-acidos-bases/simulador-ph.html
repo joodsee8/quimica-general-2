@@ -30,6 +30,8 @@
   .choice.active small { color: #cffafe; }
   input[type="number"], input[type="text"] { width: 100%; min-height: 48px; padding: 10px 12px; font-size: 1.05rem; border: 2px solid #cbd5e1; border-radius: 12px; }
   input[type="range"] { width: 100%; height: 44px; accent-color: #0e7490; }
+  select { width: 100%; min-height: 48px; padding: 10px 12px; font-size: 1.05rem; border: 2px solid #cbd5e1; border-radius: 12px; background: #fff; }
+  canvas.titration { width: 100%; height: 300px; display: block; }
   .big-ph { font-size: 3rem; font-weight: 800; line-height: 1; color: #0e7490; }
   .result-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px; }
   @media (max-width: 640px) { .result-grid { grid-template-columns: 1fr 1fr; } }
@@ -126,6 +128,52 @@
     </div>
 
     <div class="card">
+      <h2>Curva de titulación · ácido fuerte + base fuerte</h2>
+      <p class="muted">Titula un ácido fuerte con una base fuerte (o al revés) y observa cómo cambia el pH al añadir titulante. El punto de equivalencia es donde los moles de titulante igualan a los del analito.</p>
+      <div class="grid2">
+        <div>
+          <label for="tit-analyte" class="muted">Analito (lo que está en el matraz)</label>
+          <select id="tit-analyte" onchange="onTitControl()">
+            <option value="hcl" selected>HCl · ácido fuerte</option>
+            <option value="naoh">NaOH · base fuerte</option>
+          </select>
+        </div>
+        <div>
+          <label for="tit-ca" class="muted">Concentración del analito</label>
+          <select id="tit-ca" onchange="onTitControl()">
+            <option value="0.01">0.01 M</option>
+            <option value="0.05">0.05 M</option>
+            <option value="0.1" selected>0.1 M</option>
+            <option value="0.5">0.5 M</option>
+          </select>
+        </div>
+        <div>
+          <label for="tit-va" class="muted">Volumen del analito</label>
+          <select id="tit-va" onchange="onTitControl()">
+            <option value="10">10 mL</option>
+            <option value="25" selected>25 mL</option>
+            <option value="50">50 mL</option>
+          </select>
+        </div>
+        <div>
+          <label for="tit-ct" class="muted">Concentración del titulante (<span id="tit-titrant-name">NaOH</span>)</label>
+          <select id="tit-ct" onchange="onTitControl()">
+            <option value="0.05">0.05 M</option>
+            <option value="0.1" selected>0.1 M</option>
+            <option value="0.5">0.5 M</option>
+          </select>
+        </div>
+      </div>
+      <div class="formula">V<sub>eq</sub> = C<sub>a</sub> · V<sub>a</sub> / C<sub>t</sub> &nbsp;·&nbsp; antes de la equivalencia hay exceso de analito; después, exceso de titulante; en la equivalencia, pH = 7.</div>
+      <canvas id="tit-canvas" class="titration" width="800" height="300"></canvas>
+      <div class="result-grid" style="margin-top:10px;">
+        <div class="result-box"><div class="lbl">Volumen de equivalencia</div><div class="val" id="tit-veq">25.00 mL</div></div>
+        <div class="result-box"><div class="lbl">pH en la equivalencia</div><div class="val" id="tit-pheq">7.00</div></div>
+      </div>
+      <p class="muted" id="tit-note"></p>
+    </div>
+
+    <div class="card">
       <h2>4 · Procedimiento paso a paso</h2>
       <div class="formula">pH = −log[H⁺] &nbsp;·&nbsp; pOH = −log[OH⁻] &nbsp;·&nbsp; [H⁺][OH⁻] = Kw = 1.0 × 10⁻¹⁴</div>
       <ol class="steps" id="steps-list"></ol>
@@ -153,6 +201,7 @@
         <span>✅ Aciertos: <b id="sc-good">0</b></span>
         <span>🎯 Intentos: <b id="sc-tries">0</b></span>
         <span>🔥 Racha: <b id="sc-streak">0</b></span>
+        <span>🏆 Récord: <b id="sc-record">0</b></span>
       </div>
       <p class="muted" style="margin-top:12px;">Te doy una sustancia y su concentración; tú escribes el pH. Tolerancia: ±0.1.</p>
       <div class="formula" style="text-align:center; font-size:1.2rem;" id="ex-problem">Pulsa «Nuevo ejercicio» para empezar.</div>
@@ -291,6 +340,132 @@ function showTab(t) {
   document.getElementById('tab-ex-btn').className = 'btn ' + (t === 'ex' ? 'btn-primary' : 'btn-ghost');
 }
 
+/* ---- Curva de titulación (ácido fuerte + base fuerte) ---- */
+var tit = { analyte: 'hcl', ca: 0.1, va: 25, ct: 0.1 };
+
+function titVeq() { return tit.ca * tit.va / tit.ct; } /* mL */
+
+/* pH al añadir vt mL de titulante. Va, Ca = analito; vt, Ct = titulante.
+   Antes de la equivalencia hay exceso de analito; después, exceso de titulante.
+   En la equivalencia (vt = Veq) el pH es 7 exacto. pH limitado a [0, 14]. */
+function titPH(vt) {
+  var veq = titVeq();
+  if (Math.abs(vt - veq) < 1e-9) return 7;
+  var exceso = tit.ca * tit.va - tit.ct * vt; /* mmol de analito sin neutralizar */
+  var vTotal = tit.va + vt;
+  var ph;
+  if (exceso > 0) {
+    if (tit.analyte === 'hcl') ph = -Math.log10(exceso / vTotal); /* exceso de H+ */
+    else ph = 14 + Math.log10(exceso / vTotal); /* exceso de OH- */
+  } else {
+    var exT = -exceso; /* mmol de titulante en exceso */
+    if (tit.analyte === 'hcl') ph = 14 + Math.log10(exT / vTotal); /* exceso de OH- */
+    else ph = -Math.log10(exT / vTotal); /* exceso de H+ */
+  }
+  return Math.min(14, Math.max(0, ph));
+}
+
+function drawTitration() {
+  var cv = document.getElementById('tit-canvas');
+  if (!cv) return;
+  var dpr = window.devicePixelRatio || 1;
+  var w = cv.clientWidth || 800, h = 300;
+  if (w <= 0) return;
+  cv.width = Math.round(w * dpr);
+  cv.height = Math.round(h * dpr);
+  var ctx = cv.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, w, h);
+  var padL = 44, padR = 14, padT = 30, padB = 34;
+  var plotW = w - padL - padR, plotH = h - padT - padB;
+  var xMax = 50, yMax = 14;
+  function X(v) { return padL + v / xMax * plotW; }
+  function Y(p) { return padT + (1 - p / yMax) * plotH; }
+  var aName = tit.analyte === 'hcl' ? 'HCl' : 'NaOH';
+  var tName = tit.analyte === 'hcl' ? 'NaOH' : 'HCl';
+  /* título */
+  ctx.fillStyle = '#1e293b'; ctx.font = 'bold 14px system-ui, sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('Curva de titulación: ' + aName + ' ' + tit.ca + ' M (' + tit.va + ' mL) + ' + tName + ' ' + tit.ct + ' M', padL + plotW / 2, 18);
+  /* rejilla y marcas de ejes */
+  ctx.font = '11px system-ui, sans-serif';
+  var v, p;
+  for (v = 0; v <= xMax; v += 5) {
+    ctx.strokeStyle = v % 10 === 0 ? '#cbd5e1' : '#e2e8f0';
+    ctx.beginPath(); ctx.moveTo(X(v), padT); ctx.lineTo(X(v), padT + plotH); ctx.stroke();
+    ctx.fillStyle = '#64748b'; ctx.textAlign = 'center';
+    ctx.fillText(v, X(v), padT + plotH + 16);
+  }
+  for (p = 0; p <= yMax; p += 2) {
+    ctx.strokeStyle = p === 7 ? '#94a3b8' : '#e2e8f0';
+    ctx.beginPath(); ctx.moveTo(padL, Y(p)); ctx.lineTo(padL + plotW, Y(p)); ctx.stroke();
+    ctx.fillStyle = '#64748b'; ctx.textAlign = 'right';
+    ctx.fillText(p, padL - 6, Y(p) + 4);
+  }
+  /* etiquetas de ejes */
+  ctx.fillStyle = '#475569'; ctx.textAlign = 'center'; ctx.font = '12px system-ui, sans-serif';
+  ctx.fillText('Volumen de titulante añadido (mL)', padL + plotW / 2, h - 4);
+  ctx.save(); ctx.translate(12, padT + plotH / 2); ctx.rotate(-Math.PI / 2);
+  ctx.fillText('pH', 0, 0); ctx.restore();
+  /* curva: muestreo cada 0.25 mL + el punto exacto de equivalencia */
+  var veq = titVeq();
+  var pts = [];
+  for (v = 0; v <= xMax; v += 0.25) pts.push(v);
+  if (veq > 0 && veq < xMax) { pts.push(veq); pts.sort(function (a, b) { return a - b; }); }
+  ctx.strokeStyle = '#0e7490'; ctx.lineWidth = 2.5; ctx.beginPath();
+  pts.forEach(function (vv, idx) {
+    var px = X(vv), py = Y(titPH(vv));
+    if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  });
+  ctx.stroke();
+  /* punto de equivalencia */
+  if (veq > 0 && veq <= xMax) {
+    var ex = X(veq), ey = Y(7);
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath(); ctx.arc(ex, ey, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(ex, ey, 5, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#dc2626'; ctx.font = 'bold 12px system-ui, sans-serif'; ctx.textAlign = 'left';
+    var label = 'Punto de equivalencia: V = ' + fmtNum(veq) + ' mL, pH = 7.00';
+    var tw = ctx.measureText(label).width;
+    var lx, ly = Math.max(ey - 12, padT + 12);
+    if (ex + 10 + tw <= padL + plotW) lx = ex + 10;
+    else if (ex - 10 - tw >= padL) lx = ex - 10 - tw;
+    else { lx = padL + Math.max(0, (plotW - tw) / 2); ly = padT + 12; }
+    ctx.fillText(label, lx, ly);
+  }
+  /* textos bajo el gráfico */
+  document.getElementById('tit-veq').textContent = fmtNum(veq) + ' mL';
+  document.getElementById('tit-pheq').textContent = '7.00';
+  document.getElementById('tit-titrant-name').textContent = tName;
+  var note = document.getElementById('tit-note');
+  if (veq > xMax) note.textContent = 'Nota: Veq = ' + fmtNum(veq) + ' mL queda fuera del gráfico (eje X de 0 a 50 mL). La curva muestra solo los primeros 50 mL de titulante.';
+  else note.textContent = 'En el punto de equivalencia los moles de titulante igualan a los del analito: pH = 7.00 (ácido fuerte + base fuerte).';
+}
+
+function onTitControl() {
+  tit.analyte = document.getElementById('tit-analyte').value;
+  tit.ca = parseFloat(document.getElementById('tit-ca').value);
+  tit.va = parseFloat(document.getElementById('tit-va').value);
+  tit.ct = parseFloat(document.getElementById('tit-ct').value);
+  drawTitration();
+}
+
+/* ---- Récord de ejercicios (localStorage 'qg2-records', id 'ph') ---- */
+function loadRecord() {
+  try {
+    var r = JSON.parse(localStorage.getItem('qg2-records') || '{}');
+    return (r && typeof r === 'object' && typeof r.ph === 'number') ? r.ph : 0;
+  } catch (e) { return 0; }
+}
+function saveRecord(best) {
+  try {
+    var r = JSON.parse(localStorage.getItem('qg2-records') || '{}');
+    if (!r || typeof r !== 'object') r = {};
+    r.ph = best; /* solo se actualiza este id; los demás juegos quedan intactos */
+    localStorage.setItem('qg2-records', JSON.stringify(r));
+  } catch (e) { /* almacenamiento no disponible: el juego sigue funcionando */ }
+}
+
 /* ---- Ejercicios ---- */
 var ex = { sub: null, c: 0, answer: 0, good: 0, tries: 0, streak: 0, active: false };
 
@@ -321,6 +496,10 @@ function checkExercise() {
   document.getElementById('sc-good').textContent = ex.good;
   document.getElementById('sc-tries').textContent = ex.tries;
   document.getElementById('sc-streak').textContent = ex.streak;
+  if (ok && ex.good > loadRecord()) {
+    saveRecord(ex.good);
+    document.getElementById('sc-record').textContent = ex.good;
+  }
   var fb = ok
     ? '<div class="feedback good"><b>¡Correcto!</b> El pH es ' + fmtNum(ex.answer) + ' (tu respuesta: ' + fmtNum(v) + ', diferencia ' + fmtNum(diff, 2) + ' ≤ 0.1).</div>'
     : '<div class="feedback bad"><b>No es correcto.</b> El pH es ' + fmtNum(ex.answer) + ' (tu respuesta: ' + fmtNum(v) + ', diferencia ' + fmtNum(diff, 2) + ' &gt; 0.1).</div>';
@@ -339,6 +518,9 @@ function resetScore() {
 }
 
 render();
+drawTitration();
+document.getElementById('sc-record').textContent = loadRecord();
+window.addEventListener('resize', drawTitration);
 </script>
 </body>
 </html>

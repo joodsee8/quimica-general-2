@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Panel del docente — Química General II · CUCEI</title>
+<script src="assets/vendor/tailwind-cdn.js"></script>
+<script>
+  // Aplicar el tema guardado antes de pintar (misma clave que el hub, para que coincida).
+  try { var __t = JSON.parse(localStorage.getItem('qg2-hub-v2') || '{}'); if (__t.theme === 'dark') document.documentElement.classList.add('dark'); } catch (e) {}
+</script>
+<style>
+  /* ===== Mismo estilo visual del hub (funciona aunque Tailwind no cargue) ===== */
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #f1f5f9; color: #1e293b; }
+  .view-hidden { display: none !important; }
+  header.site-header { background: #0f766e; color: #fff; position: sticky; top: 0; z-index: 20; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+  .header-inner { display: flex; align-items: center; gap: .6rem; max-width: 80rem; margin: 0 auto; padding: .6rem 1rem; }
+  .header-title { flex: 1; min-width: 0; }
+  .header-title h1 { margin: 0; font-size: 1.1rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .header-title p { margin: 0; font-size: .75rem; color: #99f6e4; line-height: 1.2; }
+  .icon-btn { background: rgba(255,255,255,.16); color: #fff; border: 0; border-radius: .5rem; padding: .45rem .6rem; font-size: .85rem; font-weight: 600; cursor: pointer; white-space: nowrap; text-decoration: none; }
+  .icon-btn:hover { background: rgba(255,255,255,.3); }
+  main { max-width: 80rem; margin: 0 auto; padding: 1rem; }
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: .75rem; box-shadow: 0 1px 3px rgba(0,0,0,.08); padding: 1rem; margin-bottom: 1rem; }
+  .btn { display: inline-block; padding: .5rem .8rem; border-radius: .5rem; font-weight: 600; font-size: .875rem; border: 1px solid #cbd5e1; background: #fff; color: #1e293b; cursor: pointer; text-decoration: none; }
+  .btn:hover { background: #f8fafc; }
+  .btn-primary { background: #059669; border-color: #059669; color: #fff; }
+  .btn-primary:hover { background: #047857; }
+  .btn-teal { background: #0f766e; border-color: #0f766e; color: #fff; }
+  .btn-teal:hover { background: #115e59; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .badge { display: inline-block; font-size: 10px; padding: .1rem .45rem; border-radius: 9999px; font-weight: 700; white-space: nowrap; }
+  .badge-sky { background: #e0f2fe; color: #075985; }
+  .badge-amber { background: #fef3c7; color: #92400e; }
+  .badge-purple { background: #ede9fe; color: #5b21b6; }
+  .badge-green { background: #d1fae5; color: #065f46; }
+  .badge-slate { background: #e2e8f0; color: #475569; }
+  .muted { color: #64748b; }
+  table.data { width: 100%; border-collapse: collapse; font-size: .85rem; margin-top: .5rem; }
+  table.data th, table.data td { border-bottom: 1px solid #e2e8f0; padding: .45rem .3rem; text-align: left; }
+  input[type="text"], input[type="search"] { width: 100%; padding: .55rem .7rem; border: 1px solid #cbd5e1; border-radius: .5rem; font-size: 1rem; margin-top: .25rem; }
+  label { font-size: .85rem; font-weight: 600; display: block; margin-top: .75rem; }
+  #toast { position: fixed; bottom: 1.25rem; left: 50%; transform: translateX(-50%); background: #1e293b; color: #fff; padding: .6rem 1rem; border-radius: .6rem; font-size: .9rem; z-index: 60; box-shadow: 0 4px 16px rgba(0,0,0,.3); }
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .5rem; margin-top: .5rem; }
+  .stat-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: .6rem; padding: .6rem .75rem; }
+  .stat-box b { display: block; font-size: 1.25rem; }
+  .stat-box span { font-size: .75rem; color: #64748b; }
+  .student-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; width: 100%; text-align: left; padding: .7rem .75rem; border: 1px solid #e2e8f0; border-radius: .6rem; background: #fff; cursor: pointer; margin-top: .5rem; font-size: .9rem; }
+  .student-row:hover { border-color: #0f766e; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+  .student-row.selected { border-color: #0f766e; background: #f0fdfa; }
+  .chip { background: #f1f5f9; padding: .25rem .6rem; border-radius: 9999px; font-size: .8rem; white-space: nowrap; }
+  .tool-row { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .75rem; }
+  /* ===== Modo oscuro: igual que el hub ===== */
+  html.dark body { background: #0f172a; color: #e2e8f0; }
+  html.dark header.site-header { background: #134e4a; }
+  html.dark .card, html.dark .student-row { background: #1e293b; border-color: #334155; color: #e2e8f0; }
+  html.dark .btn { background: #334155; color: #e2e8f0; border-color: #475569; }
+  html.dark .btn:hover { background: #475569; }
+  html.dark .btn-primary { background: #059669; border-color: #059669; color: #fff; }
+  html.dark .btn-teal { background: #0f766e; border-color: #0f766e; color: #fff; }
+  html.dark .muted { color: #94a3b8; }
+  html.dark input[type="text"], html.dark input[type="search"] { background: #0f172a; color: #e2e8f0; border-color: #475569; }
+  html.dark table.data th, html.dark table.data td { border-color: #334155; }
+  html.dark .stat-box { background: #0f172a; border-color: #334155; }
+  html.dark .stat-box span { color: #94a3b8; }
+  html.dark .student-row.selected { background: #134e4a; }
+  html.dark .chip { background: #334155; color: #e2e8f0; }
+  html.dark .badge-sky { background: #0c4a6e; color: #bae6fd; }
+  html.dark .badge-amber { background: #78350f; color: #fde68a; }
+  html.dark .badge-purple { background: #4c1d95; color: #ddd6fe; }
+  html.dark .badge-green { background: #14532d; color: #bbf7d0; }
+  html.dark .badge-slate { background: #334155; color: #cbd5e1; }
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <a href="index.html" class="icon-btn" title="Volver al hub">← Hub</a>
+    <div style="font-size:1.4rem">👩‍🏫</div>
+    <div class="header-title">
+      <h1>Panel del docente</h1>
+      <p>Química General II · CUCEI</p>
+    </div>
+    <button id="theme-btn" class="icon-btn" onclick="toggleTheme()" title="Modo oscuro / claro">🌙</button>
+  </div>
+</header>
+
+<main>
+  <div id="sync-note" class="card" style="border-color:#0f766e">
+    <b>💾 Base de datos local</b>
+    <p class="muted" style="font-size:.875rem;margin:.25rem 0 0">Abriendo la base de datos del docente…</p>
+  </div>
+
+  <section class="card">
+    <h2 style="font-size:1.15rem;font-weight:700;margin:0">📊 Resumen de la clase</h2>
+    <div id="summary"></div>
+  </section>
+
+  <section class="card">
+    <h2 style="font-size:1.15rem;font-weight:700;margin:0">🛠️ Herramientas</h2>
+    <p class="muted" style="font-size:.875rem;margin:.25rem 0 0">Los datos se guardan en <b>IndexedDB</b>, un almacén del navegador distinto del localStorage: si alguien borra el localStorage, los datos del docente <b>no se borran</b>. Y con el respaldo JSON puedes recuperarlos aunque se borren todos los datos del navegador.</p>
+    <p class="muted" style="font-size:.875rem;margin:.25rem 0 0">¿Cómo llega aquí el avance de cada estudiante? Cada estudiante abre este panel en su propio dispositivo (o te envía su archivo de respaldo) y tú lo importas: así aparecen todos en la lista.</p>
+    <label for="group-code">Código de grupo</label>
+    <input type="text" id="group-code" placeholder="Ej. D04" style="max-width:16rem">
+    <div class="tool-row">
+      <button class="btn" onclick="saveGroup()">Guardar grupo</button>
+      <button class="btn" onclick="copyGroupLink()">🔗 Copiar enlace del hub con el grupo</button>
+    </div>
+    <div class="tool-row">
+      <button class="btn btn-primary" onclick="exportBackup()">⬇ Exportar respaldo (JSON)</button>
+      <button class="btn" onclick="document.getElementById('import-file').click()">⬆ Importar respaldo (JSON)</button>
+      <button class="btn" onclick="exportCSV()">⬇ Exportar CSV</button>
+      <button class="btn" onclick="syncNow()">🔄 Sincronizar desde este navegador</button>
+    </div>
+    <input type="file" id="import-file" accept="application/json,.json" class="view-hidden">
+  </section>
+
+  <section class="card">
+    <h2 style="font-size:1.15rem;font-weight:700;margin:0">👥 Estudiantes</h2>
+    <label for="search">Buscar por nombre o código</label>
+    <input type="search" id="search" placeholder="Ej. Jose o 123456789" oninput="renderList()">
+    <div id="student-list"></div>
+  </section>
+
+  <section id="detail-card" class="card view-hidden">
+    <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+      <button class="btn" onclick="closeDetail()">← Volver a la lista</button>
+      <h2 id="detail-title" style="font-size:1.15rem;font-weight:700;margin:0;flex:1"></h2>
+    </div>
+    <div id="student-detail"></div>
+  </section>
+</main>
+
+<div id="toast" class="view-hidden"></div>
+<script>
+/* ================= Panel del docente =================
+   Base de datos local sin base de datos: IndexedDB ('qg2-docente').
+   IndexedDB es un almacén del navegador DISTINTO del localStorage, así que
+   un localStorage.clear() no borra estos datos. Además, el respaldo JSON
+   permite recuperarlos aunque se borren todos los datos del navegador.
+   La migración desde localStorage es solo de fusión: nunca borra nada de
+   IndexedDB; si un dato ya existe, se queda el mejor (mayor puntaje, etc.).
+   Sin PIN por ahora: el enlace es discreto y es una página aparte. */
+
+/* Catálogo de módulos y actividades (copia del hub, solo para mostrar nombres). */
+const MODULES = [
+  { id: 'm1', num: '01', title: 'Átomos e iones' },
+  { id: 'm2', num: '02', title: 'Formulación y oxidación' },
+  { id: 'm3', num: '03', title: 'Redox' },
+  { id: 'm4', num: '04', title: 'Disoluciones y coligativas' },
+  { id: 'm5', num: '05', title: 'Ácidos y bases' },
+  { id: 'm6', num: '06', title: 'Equilibrio químico' },
+];
+const ACTIVITIES = [
+  { id: 'atomico', module: 'm1', type: 'Simulador', title: 'Simulador Atómico Interactivo' },
+  { id: 'iones', module: 'm1', type: 'Simulador', title: 'Laboratorio de Iones y Fórmulas' },
+  { id: 'ahorcado', module: 'm2', type: 'Juego', title: 'Ahorcado Químico' },
+  { id: 'redox-eo', module: 'm3', type: 'Simulador', title: 'Simulador Redox · Estado de oxidación' },
+  { id: 'canon', module: 'm3', type: 'Juego', title: 'Cañón de Electrones' },
+  { id: 'asylum-alg', module: 'm3', type: 'Escape room', title: 'The Redox Asylum · Método algebraico' },
+  { id: 'asylum-eo', module: 'm3', type: 'Escape room', title: 'Escape Room Redox · Estado de oxidación' },
+  { id: 'samael', module: 'm3', type: 'Escape room', title: 'S.A.M.A.E.L. · Ion-electrón' },
+  { id: 'disoluciones', module: 'm4', type: 'Simulador', title: 'Simulador de Disoluciones' },
+  { id: 'coligativas', module: 'm4', type: 'Simulador', title: 'Propiedades Coligativas' },
+  { id: 'terror', module: 'm4', type: 'Escape room', title: 'Laboratorio Maldito · Concentraciones' },
+  { id: 'ph', module: 'm5', type: 'Simulador', title: 'Simulador de pH · Ácidos y bases' },
+  { id: 'equilibrio', module: 'm6', type: 'Simulador', title: 'Simulador de Equilibrio Químico' },
+];
+const ACTIVITY_MAP = {};
+ACTIVITIES.forEach(a => { ACTIVITY_MAP[a.id] = a; });
+const MODULE_MAP = {};
+MODULES.forEach(m => { MODULE_MAP[m.id] = m; });
+const ESCAPE_ROUTE = ['asylum-alg', 'asylum-eo', 'samael'];
+
+const DB_NAME = 'qg2-docente';
+const DB_VERSION = 1;
+const HUB_KEY = 'qg2-hub-v2';
+const RECORDS_KEY = 'qg2-records';
+const LEGACY_NAME_KEY = 'cucei_chem_student_name';
+const LEGACY_CODE_KEY = 'cucei_chem_student_code';
+
+/* ================= Funciones puras (se pueden probar sin navegador) ================= */
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function pointsFor(doneIds) {
+  let p = 0;
+  (doneIds || []).forEach(id => {
+    const a = ACTIVITY_MAP[id];
+    if (a) p += 100 + (a.type === 'Escape room' ? 50 : 0);
+  });
+  return p;
+}
+function moduleDoneIds(doneIds, mid) {
+  return ACTIVITIES.filter(a => a.module === mid && (doneIds || []).includes(a.id));
+}
+/* Fusión sin borrar: si el dato ya existe en IndexedDB, se queda el mejor. */
+function mergeStudent(existing, incoming) {
+  if (!existing) return incoming;
+  const out = Object.assign({}, existing);
+  if ((!out.name || out.name === 'Sin nombre') && incoming.name && incoming.name !== 'Sin nombre') out.name = incoming.name;
+  if (!out.group && incoming.group) out.group = incoming.group;
+  if ((incoming.streakLast || '') > (out.streakLast || '')) { out.streakCount = incoming.streakCount || 0; out.streakLast = incoming.streakLast || ''; }
+  else if ((incoming.streakLast || '') === (out.streakLast || '')) out.streakCount = Math.max(out.streakCount || 0, incoming.streakCount || 0);
+  if ((incoming.updatedAt || '') > (out.updatedAt || '')) out.updatedAt = incoming.updatedAt;
+  return out;
+}
+function mergeExam(existing, incoming) {
+  if (!existing) return incoming;
+  if ((incoming.score || 0) > (existing.score || 0)) return incoming;
+  if ((incoming.score || 0) === (existing.score || 0) && (incoming.date || '') > (existing.date || '')) return incoming;
+  return existing;
+}
+function mergeRecord(existing, incoming) {
+  if (!existing) return incoming;
+  return (incoming.score || 0) > (existing.score || 0) ? incoming : existing;
+}
+function mergeProgress(existing, incoming) {
+  if (!existing) return incoming;
+  if (incoming.status === 'done' && existing.status !== 'done') return incoming;
+  if (incoming.status === 'done' && existing.status === 'done') {
+    return (incoming.date || '') < (existing.date || '') ? incoming : existing;
+  }
+  if (incoming.status !== 'done' && existing.status !== 'done') {
+    return (incoming.date || '') < (existing.date || '') ? incoming : existing;
+  }
+  return existing;
+}
+function mergeAjuste(existing, incoming) {
+  return existing || incoming; // lo que ya está guardado no se sobrescribe
+}
+/* Aplica un snapshot (localStorage o archivo de respaldo) sobre los mapas en memoria.
+   Devuelve { counts, changed } donde changed es la lista de { store, value } a guardar. */
+function applySnapshotToMaps(maps, snapshot) {
+  const counts = { estudiantes: 0, examenes: 0, records: 0, progreso: 0, ajustes: 0 };
+  const changed = [];
+  const put = (store, key, value, mergeFn) => {
+    const existing = maps[store].get(key);
+    const merged = mergeFn(existing, value);
+    counts[store] += 1;
+    if (JSON.stringify(merged) !== JSON.stringify(existing)) {
+      maps[store].set(key, merged);
+      changed.push({ store, value: merged });
+    }
+  };
+  (snapshot.estudiantes || []).forEach(s => { if (s && s.code) put('estudiantes', s.code, s, mergeStudent); });
+  (snapshot.examenes || []).forEach(e => { if (e && e.id && e.code) put('examenes', e.id, e, mergeExam); });
+  (snapshot.records || []).forEach(r => { if (r && r.id && r.code) put('records', r.id, r, mergeRecord); });
+  (snapshot.progreso || []).forEach(p => { if (p && p.id && p.code) put('progreso', p.id, p, mergeProgress); });
+  (snapshot.ajustes || []).forEach(a => { if (a && a.key) put('ajustes', a.key, a, mergeAjuste); });
+  return { counts, changed };
+}
+function emptyMaps() {
+  return { estudiantes: new Map(), examenes: new Map(), records: new Map(), progreso: new Map(), ajustes: new Map() };
+}
+function mapsToSnapshot(maps) {
+  return {
+    estudiantes: Array.from(maps.estudiantes.values()),
+    examenes: Array.from(maps.examenes.values()),
+    records: Array.from(maps.records.values()),
+    progreso: Array.from(maps.progreso.values()),
+    ajustes: Array.from(maps.ajustes.values()),
+  };
+}
+function buildBackup(maps) {
+  const snap = mapsToSnapshot(maps);
+  return { app: 'quimica-general-2', kind: 'respaldo-docente', version: 1, exportedAt: new Date().toISOString(), estudiantes: snap.estudiantes, examenes: snap.examenes, records: snap.records, progreso: snap.progreso, ajustes: snap.ajustes };
+}
+function parseBackup(text) {
+  let obj;
+  try { obj = JSON.parse(text); } catch (e) { throw new Error('El archivo no es un JSON válido.'); }
+  if (!obj || typeof obj !== 'object') throw new Error('El archivo no tiene el formato del respaldo.');
+  const snap = {
+    estudiantes: Array.isArray(obj.estudiantes) ? obj.estudiantes.filter(s => s && typeof s.code === 'string') : [],
+    examenes: Array.isArray(obj.examenes) ? obj.examenes.filter(e => e && typeof e.id === 'string' && typeof e.code === 'string') : [],
+    records: Array.isArray(obj.records) ? obj.records.filter(r => r && typeof r.id === 'string' && typeof r.code === 'string') : [],
+    progreso: Array.isArray(obj.progreso) ? obj.progreso.filter(p => p && typeof p.id === 'string' && typeof p.code === 'string') : [],
+    ajustes: Array.isArray(obj.ajustes) ? obj.ajustes.filter(a => a && typeof a.key === 'string') : [],
+  };
+  if (!snap.estudiantes.length && !snap.examenes.length && !snap.records.length && !snap.progreso.length && !snap.ajustes.length) {
+    throw new Error('El archivo no trae datos del panel docente.');
+  }
+  return snap;
+}
+function buildCSV(maps) {
+  const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const lines = [['Estudiante', 'Código', 'Grupo', 'Elemento', 'Módulo', 'Tipo', 'Estado', 'Puntaje', 'Fecha'].map(esc).join(',')];
+  const students = Array.from(maps.estudiantes.values()).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  students.forEach(st => {
+    ACTIVITIES.forEach(a => {
+      const prog = maps.progreso.get(st.code + '::' + a.id);
+      const estado = prog ? (prog.status === 'done' ? 'Completada' : 'Visitada') : 'Pendiente';
+      lines.push([st.name, st.code, st.group || '', a.title, MODULE_MAP[a.module].title, a.type, estado, '', prog ? prog.date : ''].map(esc).join(','));
+    });
+    MODULES.forEach(m => {
+      const ex = maps.examenes.get(st.code + '::' + m.id);
+      lines.push([st.name, st.code, st.group || '', 'Examen del módulo ' + m.num, m.title, 'Examen', ex ? (ex.passed ? 'Aprobado' : 'Intentado') : 'Pendiente', ex ? ex.score + '/' + ex.total : '', ex ? ex.date : ''].map(esc).join(','));
+    });
+    Array.from(maps.records.values()).filter(r => r.code === st.code).forEach(r => {
+      const a = ACTIVITY_MAP[r.game];
+      lines.push([st.name, st.code, st.group || '', 'Récord: ' + (a ? a.title : r.game), a ? MODULE_MAP[a.module].title : '', 'Récord', 'Guardado', String(r.score), ''].map(esc).join(','));
+    });
+  });
+  return lines.join('\n');
+}
+function summarizeClass(maps) {
+  const students = Array.from(maps.estudiantes.values());
+  let totalPoints = 0;
+  students.forEach(st => {
+    const doneIds = Array.from(maps.progreso.values()).filter(p => p.code === st.code && p.status === 'done').map(p => p.activity);
+    totalPoints += pointsFor(doneIds);
+  });
+  const modules = MODULES.map(m => {
+    const acts = ACTIVITIES.filter(a => a.module === m.id).map(a => a.id);
+    let completed = 0, examTaken = 0, examPassed = 0, scoreSum = 0;
+    students.forEach(st => {
+      const doneIds = Array.from(maps.progreso.values()).filter(p => p.code === st.code && p.status === 'done').map(p => p.activity);
+      if (acts.every(id => doneIds.includes(id))) completed += 1;
+      const ex = maps.examenes.get(st.code + '::' + m.id);
+      if (ex) { examTaken += 1; scoreSum += ex.score || 0; if (ex.passed) examPassed += 1; }
+    });
+    return { id: m.id, num: m.num, title: m.title, total: acts.length, completed, examTaken, examPassed, avgScore: examTaken ? (scoreSum / examTaken) : null };
+  });
+  return { totalStudents: students.length, avgPoints: students.length ? totalPoints / students.length : 0, modules };
+}
+
+/* ================= Lectura de localStorage (para migrar) ================= */
+function readLocalSnapshot() {
+  const snap = { estudiantes: [], examenes: [], records: [], progreso: [], ajustes: [] };
+  let store = null;
+  try { store = JSON.parse(localStorage.getItem(HUB_KEY) || 'null'); } catch (e) {}
+  if (store && typeof store === 'object') {
+    const name = (store.student && store.student.name) || localStorage.getItem(LEGACY_NAME_KEY) || '';
+    const code = (store.student && store.student.code) || localStorage.getItem(LEGACY_CODE_KEY) || '';
+    const key = code || 'sin-codigo';
+    snap.estudiantes.push({
+      code: key, name: name || 'Sin nombre', group: store.group || '',
+      streakCount: (store.streak && store.streak.count) || 0,
+      streakLast: (store.streak && store.streak.last) || '',
+      updatedAt: new Date().toISOString(),
+    });
+    Object.keys(store.done || {}).forEach(id => {
+      snap.progreso.push({ id: key + '::' + id, code: key, activity: id, status: 'done', date: store.done[id] || '' });
+    });
+    Object.keys(store.visited || {}).forEach(id => {
+      if (!store.done || !store.done[id]) snap.progreso.push({ id: key + '::' + id, code: key, activity: id, status: 'visited', date: store.visited[id] || '' });
+    });
+    Object.keys(store.exams || {}).forEach(mid => {
+      const ex = store.exams[mid];
+      if (ex) snap.examenes.push({ id: key + '::' + mid, code: key, module: mid, score: ex.score, total: ex.total, passed: !!ex.passed, date: ex.date || '' });
+    });
+    if (store.group) snap.ajustes.push({ key: 'group', value: store.group });
+  }
+  let recs = {};
+  try { recs = JSON.parse(localStorage.getItem(RECORDS_KEY) || '{}'); } catch (e) {}
+  const codeForRecs = (store && store.student && store.student.code) || localStorage.getItem(LEGACY_CODE_KEY) || 'sin-codigo';
+  Object.keys(recs || {}).forEach(g => {
+    if (typeof recs[g] === 'number') snap.records.push({ id: codeForRecs + '::' + g, code: codeForRecs, game: g, score: recs[g] });
+  });
+  return snap;
+}
+
+/* ================= Capa IndexedDB ================= */
+let db = null;
+let maps = emptyMaps();
+let selectedCode = null;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) { reject(new Error('Este navegador no tiene IndexedDB.')); return; }
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const d = req.result;
+      if (!d.objectStoreNames.contains('estudiantes')) d.createObjectStore('estudiantes', { keyPath: 'code' });
+      if (!d.objectStoreNames.contains('examenes')) {
+        const s = d.createObjectStore('examenes', { keyPath: 'id' });
+        s.createIndex('by-code', 'code', { unique: false });
+      }
+      if (!d.objectStoreNames.contains('records')) {
+        const s = d.createObjectStore('records', { keyPath: 'id' });
+        s.createIndex('by-code', 'code', { unique: false });
+      }
+      if (!d.objectStoreNames.contains('progreso')) {
+        const s = d.createObjectStore('progreso', { keyPath: 'id' });
+        s.createIndex('by-code', 'code', { unique: false });
+      }
+      if (!d.objectStoreNames.contains('ajustes')) d.createObjectStore('ajustes', { keyPath: 'key' });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(new Error('No se pudo abrir la base de datos: ' + (req.error && req.error.message)));
+  });
+}
+function idbGetAll(storeName) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const req = tx.objectStore(storeName).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+function idbPutMany(changed) {
+  if (!changed.length) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const stores = Array.from(new Set(changed.map(c => c.store)));
+    const tx = db.transaction(stores, 'readwrite');
+    changed.forEach(c => { tx.objectStore(c.store).put(c.value); });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+async function loadMapsFromDB() {
+  maps = emptyMaps();
+  const lists = await Promise.all(['estudiantes', 'examenes', 'records', 'progreso', 'ajustes'].map(idbGetAll));
+  lists[0].forEach(v => maps.estudiantes.set(v.code, v));
+  lists[1].forEach(v => maps.examenes.set(v.id, v));
+  lists[2].forEach(v => maps.records.set(v.id, v));
+  lists[3].forEach(v => maps.progreso.set(v.id, v));
+  lists[4].forEach(v => maps.ajustes.set(v.key, v));
+}
+async function migrateFromLocalStorage() {
+  const snap = readLocalSnapshot();
+  const result = applySnapshotToMaps(maps, snap);
+  await idbPutMany(result.changed);
+  return result.counts;
+}
+
+/* ================= Utilidades ================= */
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.remove('view-hidden');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.add('view-hidden'), 3000);
+}
+function downloadFile(name, content, type) {
+  const blob = new Blob([content], { type: type || 'application/octet-stream' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link); link.click(); document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function copyText(text, okMsg) {
+  const done = () => showToast(okMsg || 'Copiado');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, () => showToast('No se pudo copiar'));
+  } else showToast('No se pudo copiar en este navegador');
+}
+function todayStr() { return new Date().toISOString().slice(0, 10); }
+
+/* ================= Tema (compartido con el hub) ================= */
+function applyTheme() {
+  let theme = 'light';
+  try { theme = (JSON.parse(localStorage.getItem(HUB_KEY) || '{}') || {}).theme || 'light'; } catch (e) {}
+  document.documentElement.classList.toggle('dark', theme === 'dark');
+  document.getElementById('theme-btn').textContent = theme === 'dark' ? '☀️' : '🌙';
+}
+function toggleTheme() {
+  let store = {};
+  try { store = JSON.parse(localStorage.getItem(HUB_KEY) || '{}') || {}; } catch (e) {}
+  store.theme = store.theme === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem(HUB_KEY, JSON.stringify(store)); } catch (e) {}
+  applyTheme();
+}
+
+/* ================= Render ================= */
+function studentStats(code) {
+  const doneIds = Array.from(maps.progreso.values()).filter(p => p.code === code && p.status === 'done').map(p => p.activity);
+  const examsPassed = MODULES.filter(m => { const ex = maps.examenes.get(code + '::' + m.id); return ex && ex.passed; }).length;
+  const examsTaken = MODULES.filter(m => maps.examenes.get(code + '::' + m.id)).length;
+  const modulesDone = MODULES.filter(m => ACTIVITIES.filter(a => a.module === m.id).every(a => doneIds.includes(a.id))).length;
+  const recCount = Array.from(maps.records.values()).filter(r => r.code === code).length;
+  const st = maps.estudiantes.get(code) || {};
+  return { doneIds, points: pointsFor(doneIds), examsPassed, examsTaken, modulesDone, recCount, streak: st.streakCount || 0 };
+}
+function renderSummary() {
+  const s = summarizeClass(maps);
+  const rows = s.modules.map(m =>
+    '<tr><td>' + m.num + ' · ' + escapeHtml(m.title) + '</td><td>' + m.completed + ' de ' + s.totalStudents + '</td><td>' +
+    (m.examTaken ? m.examTaken + ' (' + m.examPassed + ' aprobados)' : '—') + '</td><td>' +
+    (m.avgScore == null ? '—' : m.avgScore.toFixed(1) + ' / 5') + '</td></tr>').join('');
+  document.getElementById('summary').innerHTML =
+    '<div class="stat-grid">' +
+      '<div class="stat-box"><b>' + s.totalStudents + '</b><span>Estudiantes</span></div>' +
+      '<div class="stat-box"><b>' + Math.round(s.avgPoints) + '</b><span>Puntos promedio</span></div>' +
+      '<div class="stat-box"><b>' + s.modules.reduce((a, m) => a + m.examPassed, 0) + '</b><span>Exámenes aprobados (total)</span></div>' +
+    '</div>' +
+    '<table class="data"><thead><tr><th>Módulo</th><th>Completaron el módulo</th><th>Examen presentado</th><th>Promedio del examen</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+    (s.totalStudents === 0 ? '<p class="muted" style="font-size:.875rem">Todavía no hay estudiantes: abre el panel en el dispositivo de un estudiante (o importa su respaldo JSON) para que aparezca aquí.</p>' : '');
+}
+function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+function renderList() {
+  const q = norm(document.getElementById('search').value.trim());
+  const students = Array.from(maps.estudiantes.values())
+    .filter(st => !q || norm(st.name).includes(q) || norm(st.code).includes(q))
+    .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  const box = document.getElementById('student-list');
+  if (!students.length) {
+    box.innerHTML = '<p class="muted" style="font-size:.875rem">No hay estudiantes' + (q ? ' que coincidan con la búsqueda' : '') + '.</p>';
+    return;
+  }
+  box.innerHTML = students.map(st => {
+    const s = studentStats(st.code);
+    return '<button class="student-row' + (selectedCode === st.code ? ' selected' : '') + '" onclick="selectStudent(\'' + escapeHtml(st.code) + '\')">' +
+      '<span style="flex:1;min-width:10rem"><b>' + escapeHtml(st.name) + '</b><br><span class="muted" style="font-size:.8rem">Código: ' + escapeHtml(st.code) + (st.group ? ' · Grupo: ' + escapeHtml(st.group) : '') + '</span></span>' +
+      '<span class="chip">⭐ ' + s.points + ' pts</span>' +
+      '<span class="chip">🔥 ' + s.streak + ' día(s)</span>' +
+      '<span class="chip">📝 ' + s.examsPassed + '/6 exámenes</span>' +
+      '<span class="chip">🏅 ' + s.modulesDone + '/6 módulos</span>' +
+      '<span class="chip">🏆 ' + s.recCount + ' récords</span>' +
+    '</button>';
+  }).join('');
+}
+function selectStudent(code) {
+  selectedCode = code;
+  renderList();
+  const st = maps.estudiantes.get(code);
+  if (!st) return;
+  const s = studentStats(code);
+  const master = ESCAPE_ROUTE.every(id => s.doneIds.includes(id));
+  const badges = [];
+  if (master) badges.push('<span class="badge badge-purple">🏅 Maestro del escape</span>');
+  MODULES.forEach(m => {
+    if (ACTIVITIES.filter(a => a.module === m.id).every(a => s.doneIds.includes(a.id))) badges.push('<span class="badge badge-green">🏅 ' + escapeHtml(m.title) + ' completo</span>');
+  });
+  const rows = MODULES.map(m => {
+    const acts = ACTIVITIES.filter(a => a.module === m.id);
+    const done = acts.filter(a => s.doneIds.includes(a.id)).length;
+    const ex = maps.examenes.get(code + '::' + m.id);
+    const recs = Array.from(maps.records.values()).filter(r => r.code === code && ACTIVITY_MAP[r.game] && ACTIVITY_MAP[r.game].module === m.id);
+    return '<tr><td>' + m.num + ' · ' + escapeHtml(m.title) + '</td><td>' + done + ' / ' + acts.length + '</td><td>' +
+      (ex ? (ex.passed ? '✅ ' : '') + ex.score + '/' + ex.total + (ex.date ? ' · ' + escapeHtml(ex.date) : '') : '—') + '</td><td>' +
+      (recs.length ? recs.map(r => escapeHtml(ACTIVITY_MAP[r.game].title) + ': ' + r.score).join('<br>') : '—') + '</td></tr>';
+  }).join('');
+  document.getElementById('detail-title').textContent = st.name + (st.code ? ' (' + st.code + ')' : '');
+  document.getElementById('student-detail').innerHTML =
+    '<div class="stat-grid">' +
+      '<div class="stat-box"><b>' + s.points + '</b><span>Puntos</span></div>' +
+      '<div class="stat-box"><b>' + s.streak + '</b><span>Racha (días)</span></div>' +
+      '<div class="stat-box"><b>' + s.examsPassed + ' / 6</b><span>Exámenes aprobados</span></div>' +
+      '<div class="stat-box"><b>' + s.modulesDone + ' / 6</b><span>Módulos completos</span></div>' +
+    '</div>' +
+    (badges.length ? '<p style="margin:.75rem 0 0">' + badges.join(' ') + '</p>' : '') +
+    '<table class="data"><thead><tr><th>Módulo</th><th>Actividades</th><th>Examen</th><th>Récords por juego</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  document.getElementById('detail-card').classList.remove('view-hidden');
+  document.getElementById('detail-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function closeDetail() {
+  selectedCode = null;
+  document.getElementById('detail-card').classList.add('view-hidden');
+  renderList();
+}
+function renderAll() {
+  renderSummary();
+  renderList();
+  if (selectedCode && maps.estudiantes.get(selectedCode)) selectStudent(selectedCode);
+  else closeDetail();
+}
+
+/* ================= Herramientas ================= */
+function getGroup() {
+  const a = maps.ajustes.get('group');
+  return (a && a.value) || '';
+}
+function saveGroup() {
+  const v = document.getElementById('group-code').value.trim();
+  const changed = applySnapshotToMaps(maps, { ajustes: [{ key: 'group', value: v }] });
+  idbPutMany(changed.changed).then(() => {
+    document.getElementById('group-code').value = v;
+    showToast(v ? 'Grupo guardado: ' + v : 'Grupo borrado');
+  }).catch(() => showToast('No se pudo guardar el grupo'));
+}
+function copyGroupLink() {
+  const code = (document.getElementById('group-code').value || '').trim();
+  if (!code) { showToast('Escribe primero un código de grupo'); return; }
+  const base = location.href.split('?')[0].replace(/[^/]*$/, '');
+  copyText(base + 'index.html?grupo=' + encodeURIComponent(code), 'Enlace con el grupo copiado');
+}
+function exportBackup() {
+  const data = buildBackup(maps);
+  downloadFile('respaldo-qg2-' + todayStr() + '.json', JSON.stringify(data, null, 2), 'application/json');
+  showToast('Respaldo JSON descargado');
+}
+function exportCSV() {
+  downloadFile('avance-qg2.csv', '﻿' + buildCSV(maps), 'text/csv;charset=utf-8');
+  showToast('CSV descargado');
+}
+async function syncNow() {
+  try {
+    const counts = await migrateFromLocalStorage();
+    await loadMapsFromDB();
+    document.getElementById('group-code').value = getGroup();
+    renderAll();
+    setSyncNote('Sincronizado desde este navegador: ' + counts.estudiantes + ' estudiante(s), ' + counts.examenes + ' examen(es), ' + counts.records + ' récord(s), ' + counts.progreso + ' actividad(es). Nada de lo guardado se borró.');
+    showToast('Sincronizado');
+  } catch (e) {
+    showToast('No se pudo sincronizar: ' + e.message);
+  }
+}
+function setSyncNote(text) {
+  document.getElementById('sync-note').innerHTML = '<b>💾 Base de datos local</b><p class="muted" style="font-size:.875rem;margin:.25rem 0 0">' + escapeHtml(text) + '</p>';
+}
+document.getElementById('import-file').addEventListener('change', async ev => {
+  const file = ev.target.files && ev.target.files[0];
+  ev.target.value = '';
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const snap = parseBackup(text);
+    const result = applySnapshotToMaps(maps, snap);
+    await idbPutMany(result.changed);
+    await loadMapsFromDB();
+    document.getElementById('group-code').value = getGroup();
+    renderAll();
+    setSyncNote('Respaldo importado de ' + file.name + ': ' + result.counts.estudiantes + ' estudiante(s), ' + result.counts.examenes + ' examen(es), ' + result.counts.records + ' récord(s), ' + result.counts.progreso + ' actividad(es). La fusión no borró nada de lo que ya estaba guardado.');
+    showToast('Respaldo importado: ' + result.counts.estudiantes + ' estudiante(s)');
+  } catch (e) {
+    showToast('No se pudo importar: ' + e.message);
+  }
+});
+
+/* ================= Inicio ================= */
+document.addEventListener('DOMContentLoaded', async () => {
+  applyTheme();
+  try {
+    db = await openDB();
+    // Al abrir el panel se migran/sincronizan los datos de localStorage a IndexedDB (fusión, sin borrar).
+    const counts = await migrateFromLocalStorage();
+    await loadMapsFromDB();
+    // Si la URL trae ?grupo=, se guarda como ajuste del docente.
+    const params = new URLSearchParams(location.search);
+    if (params.get('grupo')) {
+      const r = applySnapshotToMaps(maps, { ajustes: [{ key: 'group', value: params.get('grupo') }] });
+      await idbPutMany(r.changed);
+      await loadMapsFromDB();
+    }
+    document.getElementById('group-code').value = getGroup();
+    renderAll();
+    const total = counts.estudiantes + counts.examenes + counts.records + counts.progreso;
+    setSyncNote(total > 0
+      ? 'Datos de este navegador sincronizados a IndexedDB: ' + counts.estudiantes + ' estudiante(s), ' + counts.examenes + ' examen(es), ' + counts.records + ' récord(s), ' + counts.progreso + ' actividad(es). Borrar el localStorage ya no los borra; exporta el respaldo JSON para recuperarlos si se borran los datos del navegador.'
+      : 'Base de datos lista (IndexedDB). No se encontraron datos en el localStorage de este navegador: abre el panel en el dispositivo de un estudiante o importa un respaldo JSON.');
+  } catch (e) {
+    setSyncNote('No se pudo abrir IndexedDB en este navegador (' + e.message + '). El panel necesita IndexedDB para guardar los datos del docente.');
+  }
+});
+</script>
+</body>
+</html>

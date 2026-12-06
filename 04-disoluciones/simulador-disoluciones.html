@@ -47,6 +47,14 @@ button.b.alt{background:transparent;color:var(--acc2);border:2px solid var(--acc
 #steps{margin-top:12px;display:none}
 #steps ol{padding-left:20px;margin:6px 0}
 #steps li{margin:6px 0}
+.dbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.dbtns button{flex:1 1 44%}
+#dmsg{min-height:1.6em;font-weight:700;margin-top:8px}
+#dsteps{margin-top:12px;display:none}
+#dsteps ol{padding-left:20px;margin:6px 0}
+#dsteps li{margin:6px 0}
+.dunit{align-self:center;font-weight:700;color:var(--mut);white-space:nowrap;padding:0 4px}
+.drec{color:var(--mut);font-size:.85rem;text-align:center;margin:8px 0 0}
 .f{font-family:Georgia,serif;background:var(--bg);padding:2px 8px;border-radius:6px;display:inline-block}
 .bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:6px}
 .bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .5s}
@@ -123,6 +131,19 @@ table{font-size:.78rem}
   </div>
   <div id="msg" role="status"></div>
   <div id="steps" class="q"></div>
+  <div class="q" id="dil">
+   <h3>🧪 Dilución · C₁V₁ = C₂V₂</h3>
+   <p id="dq" style="margin:6px 0"></p>
+   <div class="ansrow"><input id="dans" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Tu respuesta"><span class="dunit" id="dunit">mL</span></div>
+   <div class="dbtns">
+    <button class="b" id="dchk">✔ Comprobar</button>
+    <button class="b alt" id="dshow">📖 Paso a paso</button>
+    <button class="b alt" id="dnew">🎲 Siguiente</button>
+   </div>
+   <div id="dmsg" role="status"></div>
+   <div id="dsteps" class="q"></div>
+   <p class="drec">Récord en este juego: <b id="drec">0</b> puntos</p>
+  </div>
  </div>
 </div>
 <p class="tip">🔊 ¿No escuchas sonido? Desactiva el modo silencio (interruptor lateral del iPhone) y sube el volumen.</p>
@@ -144,7 +165,8 @@ function rnd(a,b,s){return Math.round((a+Math.random()*(b-a))/s)*s}
 function f(x,d){d=d==null?3:d;return (+x).toFixed(d).replace(/(\.\d*?)0+$/,"$1").replace(/\.$/,"")}
 function tabs(){var h=$("tabs");h.innerHTML="";LV.forEach(function(l,i){var b=document.createElement("button");b.className="tab"+(i===lv?" on":"");b.disabled=pts<l.need;b.textContent=(pts<l.need?"🔒 ":"")+"Nivel "+(i+1)+": "+l.n+(pts<l.need?" ("+l.need+" pts)":"");b.onclick=function(){lv=i;newP()};h.appendChild(b)});
  S.pts=pts;if(S.n)save();$("pts").textContent=pts;$("lvlName").textContent="Nivel "+(lv+1);
- var nx=LV[lv+1];$("bar").style.width=(nx?Math.min(100,pts/nx.need*100):100)+"%"}
+ var nx=LV[lv+1];$("bar").style.width=(nx?Math.min(100,pts/nx.need*100):100)+"%";
+ saveRecord()}
 function mode(){return LV[lv].k}
 function newP(){
  solved=false;$("steps").style.display="none";$("msg").textContent="";$("ans").value="";
@@ -206,8 +228,77 @@ function check(){
 $("chk").onclick=function(){ctx();check()};
 $("show").onclick=function(){if(calc()){setView(true);steps()}};
 $("new").onclick=function(){ctx();newP()};
-$("snd").onclick=function(){sound=!sound;this.textContent="🔔 Sonido: "+(sound?"sí":"no");if(sound)ctx()};
+$("snd").onclick=function(){sound=!sound;this.textContent="🔔 Sonido: "+(sound?"sí":"no");try{localStorage.setItem("qg2-sonido",sound?"on":"off")}catch(e){}if(sound)ctx()};
+/* sonido: preferencia compartida entre pestañas (qg2-sonido: 'on' por defecto, 'off' = silencio) */
+function sndLabel(){$("snd").textContent="🔔 Sonido: "+(sound?"sí":"no")}
+function applySndPref(){try{var p=localStorage.getItem("qg2-sonido");sound=(p!=="off")}catch(e){sound=true}sndLabel()}
+window.addEventListener("storage",function(e){if(e&&e.key==="qg2-sonido")applySndPref()});
+applySndPref();
 $("ans").addEventListener("keydown",function(e){if(e.key==="Enter")check()});
+
+/* ---- récords (qg2-records: {gameId: mejorPuntaje}) ---- */
+var REC_KEY="qg2-records",REC_ID="disoluciones";
+function bestRec(){try{var r=JSON.parse(localStorage.getItem(REC_KEY))||{};return +r[REC_ID]||0}catch(e){return 0}}
+function saveRecord(){
+ try{var r={};try{r=JSON.parse(localStorage.getItem(REC_KEY))||{}}catch(e){r={}}
+  if(pts>(+r[REC_ID]||0)){r[REC_ID]=pts;localStorage.setItem(REC_KEY,JSON.stringify(r))}}catch(e){}
+ var el=$("drec");if(el)el.textContent=bestRec()}
+
+/* ---- dilución (C1V1 = C2V2) ---- */
+var dQ=null,dSolved=false;
+var C_NICE=[0.1,0.2,0.5,1,2],V_NICE=[10,25,50,100,250];
+function dpick(a){return a[Math.floor(Math.random()*a.length)]}
+function dnew(){
+ dSolved=false;$("dsteps").style.display="none";$("dmsg").textContent="";$("dans").value="";
+ var type=Math.floor(Math.random()*3),t=null;
+ for(var k=0;k<500&&!t;k++){
+  if(type===0){ /* hallar V2: dados C1, V1, C2 */
+   var C1=dpick(C_NICE),V1=dpick(V_NICE),C2=dpick([0.05,0.1,0.2,0.5,1]);
+   if(C2>=C1)continue;
+   var V2=C1*V1/C2;
+   if(V2<=V1||V2>1000||Math.abs(V2-Math.round(V2))>1e-9)continue;
+   t={type:0,C1:C1,V1:V1,C2:C2,V2:V2,ans:V2,unit:"mL",ask:"V₂"};
+  }else if(type===1){ /* hallar C2: dados C1, V1, V2 */
+   var C1b=dpick(C_NICE),V1b=dpick(V_NICE),V2b=dpick([50,100,250,500,1000]);
+   if(V2b<=V1b)continue;
+   var C2b=C1b*V1b/V2b;
+   if(C2b>=C1b||C2b<=0)continue;
+   if(Math.abs(C2b/0.05-Math.round(C2b/0.05))>1e-9)continue; /* valor "bonito": múltiplo de 0.05 M */
+   t={type:1,C1:C1b,V1:V1b,C2:C2b,V2:V2b,ans:C2b,unit:"M",ask:"C₂"};
+  }else{ /* hallar V1: dados C2, V2, C1 */
+   var C2c=dpick([0.05,0.1,0.2,0.5]),V2c=dpick([100,250,500,1000]),C1c=dpick(C_NICE);
+   if(C1c<=C2c)continue;
+   var V1c=C2c*V2c/C1c;
+   if(V1c>=V2c||V1c<=0||Math.abs(V1c-Math.round(V1c))>1e-9)continue;
+   t={type:2,C1:C1c,V1:V1c,C2:C2c,V2:V2c,ans:V1c,unit:"mL",ask:"V₁"};
+  }}
+ if(!t)t={type:0,C1:1,V1:50,C2:0.5,V2:100,ans:100,unit:"mL",ask:"V₂"};
+ dQ=t;
+ if(t.type===0)$("dq").innerHTML="Tienes <b>"+f(t.V1)+" mL</b> de una disolución <b>"+f(t.C1)+" M</b>. ¿A qué volumen debes diluirla para que su concentración final sea <b>"+f(t.C2)+" M</b>?";
+ else if(t.type===1)$("dq").innerHTML="Diluyes <b>"+f(t.V1)+" mL</b> de una disolución <b>"+f(t.C1)+" M</b> hasta <b>"+f(t.V2)+" mL</b>. ¿Cuál es la concentración final?";
+ else $("dq").innerHTML="Necesitas preparar <b>"+f(t.V2)+" mL</b> de una disolución <b>"+f(t.C2)+" M</b> y tienes una disolución concentrada de <b>"+f(t.C1)+" M</b>. ¿Qué volumen de la concentrada debes tomar?";
+ $("dunit").textContent=t.unit}
+function dstepsShow(){var t=dQ,h;
+ if(t.type===0)h="<b>Dilución – hallar V₂</b><ol><li>Fórmula: <span class='f'>C₁V₁ = C₂V₂</span></li><li>Sustitución: <span class='f'>("+f(t.C1)+" M)("+f(t.V1)+" mL) = ("+f(t.C2)+" M)(V₂)</span></li><li>Despeje: <span class='f'>V₂ = C₁V₁ / C₂ = ("+f(t.C1)+" × "+f(t.V1)+") / "+f(t.C2)+" = <b>"+f(t.ans,2)+" mL</b></span></li></ol>";
+ else if(t.type===1)h="<b>Dilución – hallar C₂</b><ol><li>Fórmula: <span class='f'>C₁V₁ = C₂V₂</span></li><li>Sustitución: <span class='f'>("+f(t.C1)+" M)("+f(t.V1)+" mL) = (C₂)("+f(t.V2)+" mL)</span></li><li>Despeje: <span class='f'>C₂ = C₁V₁ / V₂ = ("+f(t.C1)+" × "+f(t.V1)+") / "+f(t.V2)+" = <b>"+f(t.ans,2)+" M</b></span></li></ol>";
+ else h="<b>Dilución – hallar V₁</b><ol><li>Fórmula: <span class='f'>C₁V₁ = C₂V₂</span></li><li>Sustitución: <span class='f'>("+f(t.C1)+" M)(V₁) = ("+f(t.C2)+" M)("+f(t.V2)+" mL)</span></li><li>Despeje: <span class='f'>V₁ = C₂V₂ / C₁ = ("+f(t.C2)+" × "+f(t.V2)+") / "+f(t.C1)+" = <b>"+f(t.ans,2)+" mL</b></span></li></ol>";
+ h+="<p>Al diluir, el volumen aumenta (V₂ &gt; V₁) y la concentración disminuye (C₂ &lt; C₁).</p>";
+ $("dsteps").innerHTML=h;$("dsteps").style.display="block"}
+function dcheck(){
+ if(!dQ)return;
+ var v=parseFloat(String($("dans").value).replace(",",".").replace(/[−–]/g,"-"));
+ if(isNaN(v)){$("dmsg").className="bad";$("dmsg").textContent="Escribe tu respuesta primero.";return}
+ var tol=Math.max(0.02*Math.abs(dQ.ans),0.01); /* ±2 % (mín. 0.01) */
+ if(Math.abs(v-dQ.ans)<=tol){
+  $("dmsg").className="ok";$("dmsg").textContent="¡Correcto! +10 puntos ("+f(dQ.ans,2)+" "+dQ.unit+")";
+  if(!dSolved){pts+=10;dSolved=true}
+  good();var s=$("star");s.classList.remove("go");void s.offsetWidth;s.classList.add("go");
+  tabs();dstepsShow()}
+ else{$("dmsg").className="bad";$("dmsg").textContent="Aún no coincide. Aquí va el procedimiento correcto:";bad();dstepsShow()}}
+$("dchk").onclick=function(){ctx();dcheck()};
+$("dshow").onclick=function(){if(dQ)dstepsShow()};
+$("dnew").onclick=function(){ctx();dnew()};
+$("dans").addEventListener("keydown",function(e){if(e.key==="Enter")dcheck()});
 /* ---- canvas ---- */
 var cv=$("cv"),g=cv.getContext("2d"),W=320,H=400,dpr=Math.min(window.devicePixelRatio||1,2);
 cv.width=W*dpr;cv.height=H*dpr;g.scale(dpr,dpr);
@@ -302,7 +393,7 @@ document.addEventListener("touchend",unlock);document.addEventListener("click",u
 document.addEventListener("visibilitychange",function(){if(!document.hidden&&ac&&ac.state!=="running")ac.resume()});
 var _chk=$("chk").onclick;
 $("chk").onclick=function(){_chk();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();setTimeout(function(){$("msg").scrollIntoView({block:"center",behavior:"smooth"})},120)};
-labels();newP();setView(false);shown=target;frame();if(!S.n)gate();
+labels();newP();dnew();setView(false);shown=target;frame();if(!S.n)gate();
 })();
 </script>
 </body>
