@@ -122,7 +122,7 @@
   <nav id="sidebar" class="sidebar">
     <button onclick="showHome()" class="nav-item" style="font-weight:700">🏠 Inicio</button>
     <div id="nav-modules" style="margin-top:.5rem"></div>
-    <p class="muted" style="font-size:.75rem;margin:1rem .25rem 0">Tu avance se guarda en este navegador. Los datos no se envían a ningún servidor.</p>
+    <p class="muted" style="font-size:.75rem;margin:1rem .25rem 0">Tu avance se guarda en este navegador y, si el docente activó la nube, también se sincroniza a Firebase para que lo vea tu profesor.</p>
     <p style="font-size:.75rem;margin:1rem .25rem 0"><a href="panel-docente.html" style="color:#94a3b8;text-decoration:none">👩‍🏫 Docente</a></p>
   </nav>
 
@@ -197,6 +197,14 @@
 </div>
 
 <div id="toast" class="view-hidden"></div>
+
+<!-- Firebase (opcional): SDK vendado + config + sincronización a Firestore.
+     Si el config sigue siendo el placeholder, no se conecta nada y el hub funciona igual. -->
+<script src="assets/vendor/firebase/firebase-app-compat.js"></script>
+<script src="assets/vendor/firebase/firebase-auth-compat.js"></script>
+<script src="assets/vendor/firebase/firebase-firestore-compat.js"></script>
+<script src="assets/firebase-config.js"></script>
+<script src="assets/firebase-sync.js"></script>
 
 <script>
 /* ================= Datos ================= */
@@ -340,6 +348,12 @@ function moduleDone(mid) {
   return acts.length > 0 && acts.every(a => store.done[a.id]);
 }
 function escapeMaster() { return ESCAPE_ROUTE.every(id => store.done[id]); }
+function currentBadges() {
+  const b = [];
+  if (escapeMaster()) b.push('Maestro del escape');
+  MODULES.forEach(m => { if (moduleDone(m.id)) b.push('Módulo completo: ' + m.title); });
+  return b;
+}
 function mark(id) { return store.done[id] ? '✓ ' : (store.visited[id] ? '· ' : ''); }
 function badgeColor(t) { return t === 'Simulador' ? 'badge-sky' : t === 'Juego' ? 'badge-amber' : 'badge-purple'; }
 
@@ -375,6 +389,25 @@ function getRecords() {
     const r = JSON.parse(localStorage.getItem('qg2-records') || '{}');
     return (r && typeof r === 'object') ? r : {};
   } catch (e) { return {}; }
+}
+
+/* Sincronización a la nube (Firebase, si está configurado): los juegos
+   escriben los récords en localStorage desde el iframe; al volver al hub
+   se sincronizan solo los que cambiaron desde la última vez. */
+let lastSyncedRecords = {};
+function syncChangedRecords() {
+  if (typeof qg2SyncRecord !== 'function') return;
+  const recs = getRecords();
+  for (const id in recs) {
+    if (recs[id] !== lastSyncedRecords[id]) {
+      lastSyncedRecords[id] = recs[id];
+      try { qg2SyncRecord(id, recs[id]); } catch (e) {}
+    }
+  }
+}
+function syncPointsToCloud() {
+  if (typeof qg2SyncPoints !== 'function') return;
+  try { qg2SyncPoints(points(), store.streak.count, currentBadges()); } catch (e) {}
 }
 
 /* ================= Tema oscuro ================= */
@@ -453,6 +486,7 @@ function renderNav() {
 function renderHome() {
   renderHeader();
   const records = getRecords();
+  syncChangedRecords(); // récords nuevos de los juegos → nube (si hay Firebase)
   // Continuar donde ibas
   const cb = document.getElementById('continue-box');
   const last = store.lastActivity ? activityById(store.lastActivity) : null;
@@ -580,7 +614,7 @@ function toggleDone() {
   if (!currentId) return;
   if (store.done[currentId]) delete store.done[currentId];
   else store.done[currentId] = todayStr();
-  saveStore(); updateDoneBtn(); renderNav(); renderHome();
+  saveStore(); syncPointsToCloud(); updateDoneBtn(); renderNav(); renderHome();
   showToast(store.done[currentId] ? '¡Completada! +' + (activityById(currentId).type === 'Escape room' ? '150' : '100') + ' puntos' : 'Marca quitada');
 }
 
@@ -686,6 +720,7 @@ function finishExam() {
   const mid = examState.mid;
   store.exams[mid] = { score, total, passed, date: todayStr() };
   saveStore();
+  if (typeof qg2SyncExam === 'function') { try { qg2SyncExam(mid, score, total, passed); } catch (e) {} }
   const m = moduleById(mid);
   document.getElementById('exam-body').innerHTML =
     '<div style="text-align:center;padding:1rem 0">' +
@@ -720,6 +755,7 @@ function saveStudent() {
     localStorage.setItem(LEGACY_NAME_KEY, name);
     localStorage.setItem(LEGACY_CODE_KEY, code);
   } catch (e) {}
+  if (typeof qg2SyncProfile === 'function') { try { qg2SyncProfile(name, code, store.group || ''); } catch (e) {} }
   closeStudentModal(false);
   renderHeader();
   showToast(name ? 'Guardado: ' + name : 'Perfil guardado');
@@ -765,6 +801,14 @@ applySound();
 document.getElementById('viewer-frame').addEventListener('load', hideViewerLoading);
 renderNav();
 renderHome();
+
+// Sincronización inicial a la nube (Firebase, si hay config real): perfil,
+// puntos e insignias y récords actuales. Con el placeholder no hace nada.
+if (store.student.name || store.student.code) {
+  if (typeof qg2SyncProfile === 'function') { try { qg2SyncProfile(store.student.name, store.student.code, store.group || ''); } catch (e) {} }
+}
+syncPointsToCloud();
+syncChangedRecords();
 
 // Si la URL trae ?grupo=, se guarda para el panel docente (panel-docente.html).
 const params = new URLSearchParams(location.search);
