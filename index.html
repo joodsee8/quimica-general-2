@@ -184,11 +184,13 @@
 <div id="student-modal" class="modal-overlay view-hidden">
   <div class="modal-card">
     <h3 style="margin:0;font-size:1.15rem;font-weight:700">👤 ¿Quién está aprendiendo?</h3>
-    <p class="muted" style="font-size:.875rem">Tu nombre y código se guardan solo en este navegador y se usan para identificarte en las actividades (por ejemplo, en el laboratorio de iones).</p>
+    <p class="muted" style="font-size:.875rem">Tu nombre y código se guardan en este navegador y se usan para identificarte en las actividades (por ejemplo, en el laboratorio de iones). Si tu docente te dio un código de grupo, escríbelo para que vea tu avance.</p>
     <label for="student-name">Nombre</label>
     <input type="text" id="student-name" placeholder="Ej. Jose Francisco Arteaga Orozco" autocomplete="name">
     <label for="student-code">Código de estudiante</label>
     <input type="text" id="student-code" placeholder="Ej. 123456789" inputmode="numeric" autocomplete="off">
+    <label for="student-group">Código de grupo (opcional)</label>
+    <input type="text" id="student-group" placeholder="Ej. QG2-AB12 (te lo da tu docente)" autocomplete="off">
     <div style="display:flex;gap:.5rem;margin-top:1rem;justify-content:flex-end">
       <button class="btn" onclick="closeStudentModal(true)">Ahora no</button>
       <button class="btn btn-primary" onclick="saveStudent()">Guardar</button>
@@ -739,6 +741,7 @@ function finishExam() {
 function openStudentModal() {
   document.getElementById('student-name').value = store.student.name || '';
   document.getElementById('student-code').value = store.student.code || '';
+  document.getElementById('student-group').value = store.group || '';
   document.getElementById('student-modal').classList.remove('view-hidden');
 }
 function closeStudentModal(dismissed) {
@@ -748,7 +751,9 @@ function closeStudentModal(dismissed) {
 function saveStudent() {
   const name = document.getElementById('student-name').value.trim();
   const code = document.getElementById('student-code').value.trim();
+  const group = document.getElementById('student-group').value.trim();
   store.student = { name, code };
+  store.group = group;
   store.studentDismissed = false;
   saveStore();
   try {

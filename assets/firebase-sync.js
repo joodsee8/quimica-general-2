@@ -12,8 +12,12 @@
 
    Modelo de datos en Firestore:
      students/{uidAnonimo} { name, code, group, points, streak, badges, updatedAt }
-       exams/{moduleId}   { score, total, passed, date }
-       records/{gameId}   { best, updatedAt }
+       exams/{moduleId}   { score, total, passed, date, group }
+       records/{gameId}   { best, updatedAt, group }
+   El campo `group` se denormaliza en exams/ y records/ para que las
+   reglas (firestore.rules) puedan comprobar que el estudiante pertenece
+   a un grupo del docente sin leer el documento padre. Si el grupo no se
+   conoce, el campo se omite y no se rompe nada.
 
    Nota: si un estudiante borra los datos del navegador, Firebase le da un
    UID anónimo nuevo y aparece como estudiante duplicado en el panel del
@@ -25,6 +29,7 @@
   var enabled = false;
   var authReady = false;
   var currentUser = null;
+  var currentGroup = ''; // grupo actual (código), lo fija qg2SyncProfile
   var queue = []; // llamadas hechas antes de que el login anónimo esté listo
 
   function isRealConfig() {
@@ -65,8 +70,10 @@
     } catch (e) {}
   }
 
-  /* Perfil del estudiante (nombre, código, grupo). */
+  /* Perfil del estudiante (nombre, código, grupo). Recuerda el grupo
+     para denormalizarlo en exámenes y récords. */
   window.qg2SyncProfile = function (name, code, group) {
+    currentGroup = group || '';
     whenReady(function () {
       try {
         studentDoc().set({
@@ -89,27 +96,32 @@
     });
   };
 
-  /* Resultado de un examen de módulo. */
+  /* Resultado de un examen de módulo. Lleva el grupo denormalizado para
+     que las reglas puedan comprobarlo sin leer el documento padre. */
   window.qg2SyncExam = function (moduleId, score, total, passed) {
     whenReady(function () {
       try {
-        studentDoc().collection('exams').doc(moduleId).set({
+        var data = {
           score: score, total: total, passed: !!passed,
           date: firebase.firestore.FieldValue.serverTimestamp()
-        }, { merge: true }).catch(function () {});
+        };
+        if (currentGroup) data.group = currentGroup;
+        studentDoc().collection('exams').doc(moduleId).set(data, { merge: true }).catch(function () {});
         touch();
       } catch (e) {}
     });
   };
 
-  /* Mejor puntaje de un juego. */
+  /* Mejor puntaje de un juego. Lleva el grupo denormalizado (igual que exámenes). */
   window.qg2SyncRecord = function (gameId, best) {
     whenReady(function () {
       try {
-        studentDoc().collection('records').doc(gameId).set({
+        var data = {
           best: best,
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        }, { merge: true }).catch(function () {});
+        };
+        if (currentGroup) data.group = currentGroup;
+        studentDoc().collection('records').doc(gameId).set(data, { merge: true }).catch(function () {});
         touch();
       } catch (e) {}
     });

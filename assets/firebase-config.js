@@ -20,10 +20,14 @@
       contraseña del docente.
    4. Compilación → Firestore Database → Crear base de datos.
    5. Firestore → Reglas: pega el contenido de firestore.rules y publica.
-   6. Firestore → Datos: crea la colección "teachers" con un documento
-      cuyo ID sea el UID del usuario docente (Authentication → Usuarios →
-      UID) y un campo role: "teacher". Sin ese documento, el docente no
-      puede leer los datos de los estudiantes. */
+   6. Firestore → Datos: la colección "teachers" queda como registro de
+      docentes (un documento por docente, ID = su UID, campo role:
+      "teacher"). El acceso a los datos de los estudiantes ya no depende
+      de ella, sino de ser dueño del grupo (ver firestore.rules).
+   7. Alcance por grupos (en el panel, no en la consola): el docente
+      inicia sesión en panel-docente.html, crea sus grupos en "Mis grupos"
+      y comparte el enlace (index.html?grupo=CODIGO) con sus estudiantes.
+      Cada docente ve SOLO a los estudiantes de sus grupos. */
 
 window.QG2_FIREBASE_CONFIG = {
   apiKey: "AIzaSyBlfTTceJ1aXlb2nmfQjT6XPz2vaEuQBuI",

@@ -90,7 +90,7 @@
 <main>
   <section class="card" id="teacher-auth-card" style="border-color:#0f766e">
     <h2 style="font-size:1.15rem;font-weight:700;margin:0">🔐 Acceso docente (nube)</h2>
-    <p class="muted" style="font-size:.875rem;margin:.25rem 0 0">Inicia sesión como docente para ver en tiempo real el avance de todos los estudiantes que usan la app (datos en Firestore). Sin sesión, el panel sigue mostrando solo los datos locales de IndexedDB.</p>
+    <p class="muted" style="font-size:.875rem;margin:.25rem 0 0">Inicia sesión como docente para ver en tiempo real el avance de <b>tus</b> estudiantes (solo los de tus grupos, no los de otros docentes). Sin sesión, el panel sigue mostrando solo los datos locales de IndexedDB.</p>
     <div id="teacher-login-form">
       <label for="teacher-email">Correo del docente</label>
       <input type="email" id="teacher-email" placeholder="docente@ejemplo.com" autocomplete="username" style="max-width:22rem">
@@ -109,6 +109,21 @@
     </div>
   </section>
 
+  <section class="card" id="my-groups-card" style="border-color:#0f766e">
+    <h2 style="font-size:1.15rem;font-weight:700;margin:0">👥 Mis grupos</h2>
+    <p class="muted" style="font-size:.875rem;margin:.25rem 0 0">Crea un grupo y comparte su enlace con tus estudiantes: solo tú verás a los que entren con ese enlace. Otros docentes no ven a tus estudiantes, y un estudiante sin grupo no lo ve ningún docente.</p>
+    <p id="groups-login-note" class="muted" style="font-size:.875rem">Inicia sesión como docente arriba para crear tus grupos.</p>
+    <div id="groups-ui" class="view-hidden">
+      <label for="new-group-name">Nombre del grupo nuevo</label>
+      <input type="text" id="new-group-name" placeholder="Ej. Grupo D04 · Química General II" style="max-width:22rem">
+      <div class="tool-row">
+        <button class="btn btn-primary" onclick="createGroup()">➕ Crear grupo</button>
+      </div>
+      <div id="groups-list"></div>
+      <p id="groups-empty" class="muted" style="font-size:.875rem">Todavía no tienes grupos. Crea uno y comparte su enlace con tus estudiantes.</p>
+    </div>
+  </section>
+
   <div id="sync-note" class="card" style="border-color:#0f766e">
     <b>💾 Base de datos local</b>
     <p class="muted" style="font-size:.875rem;margin:.25rem 0 0">Abriendo la base de datos del docente…</p>
@@ -122,13 +137,7 @@
   <section class="card">
     <h2 style="font-size:1.15rem;font-weight:700;margin:0">🛠️ Herramientas</h2>
     <p class="muted" style="font-size:.875rem;margin:.25rem 0 0">Los datos se guardan en <b>IndexedDB</b>, un almacén del navegador distinto del localStorage: si alguien borra el localStorage, los datos del docente <b>no se borran</b>. Y con el respaldo JSON puedes recuperarlos aunque se borren todos los datos del navegador.</p>
-    <p class="muted" style="font-size:.875rem;margin:.25rem 0 0">¿Cómo llega aquí el avance de cada estudiante? Cada estudiante abre este panel en su propio dispositivo (o te envía su archivo de respaldo) y tú lo importas: así aparecen todos en la lista.</p>
-    <label for="group-code">Código de grupo</label>
-    <input type="text" id="group-code" placeholder="Ej. D04" style="max-width:16rem">
-    <div class="tool-row">
-      <button class="btn" onclick="saveGroup()">Guardar grupo</button>
-      <button class="btn" onclick="copyGroupLink()">🔗 Copiar enlace del hub con el grupo</button>
-    </div>
+    <p class="muted" style="font-size:.875rem;margin:.25rem 0 0">¿Cómo llega aquí el avance de cada estudiante? Con la nube: el estudiante entra al hub con el enlace de uno de tus grupos y su avance aparece aquí en tiempo real. También puedes abrir este panel en el dispositivo de un estudiante (o importar su respaldo JSON).</p>
     <div class="tool-row">
       <button class="btn btn-primary" onclick="exportBackup()">⬇ Exportar respaldo (JSON)</button>
       <button class="btn" onclick="document.getElementById('import-file').click()">⬆ Importar respaldo (JSON)</button>
@@ -142,6 +151,7 @@
     <h2 style="font-size:1.15rem;font-weight:700;margin:0">👥 Estudiantes</h2>
     <label for="search">Buscar por nombre o código</label>
     <input type="search" id="search" placeholder="Ej. Jose o 123456789" oninput="renderList()">
+    <p id="no-groups-note" class="muted view-hidden" style="font-size:.875rem">Todavía no tienes grupos: crea uno arriba en "Mis grupos" y comparte su enlace. Tus estudiantes aparecerán aquí cuando entren al hub con ese enlace.</p>
     <div id="student-list"></div>
   </section>
 
@@ -531,6 +541,9 @@ function renderList() {
   const students = Array.from(maps.estudiantes.values())
     .filter(st => !q || norm(st.name).includes(q) || norm(st.code).includes(q))
     .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  // Aviso cuando el docente inició sesión pero aún no tiene grupos: sus
+  // estudiantes aparecen cuando entren con el enlace de uno de sus grupos.
+  document.getElementById('no-groups-note').classList.toggle('view-hidden', !(fbUser && myGroups.length === 0));
   const box = document.getElementById('student-list');
   if (!students.length) {
     box.innerHTML = '<p class="muted" style="font-size:.875rem">No hay estudiantes' + (q ? ' que coincidan con la búsqueda' : '') + '.</p>';
@@ -599,24 +612,6 @@ function renderAll() {
 }
 
 /* ================= Herramientas ================= */
-function getGroup() {
-  const a = maps.ajustes.get('group');
-  return (a && a.value) || '';
-}
-function saveGroup() {
-  const v = document.getElementById('group-code').value.trim();
-  const changed = applySnapshotToMaps(maps, { ajustes: [{ key: 'group', value: v }] });
-  idbPutMany(changed.changed).then(() => {
-    document.getElementById('group-code').value = v;
-    showToast(v ? 'Grupo guardado: ' + v : 'Grupo borrado');
-  }).catch(() => showToast('No se pudo guardar el grupo'));
-}
-function copyGroupLink() {
-  const code = (document.getElementById('group-code').value || '').trim();
-  if (!code) { showToast('Escribe primero un código de grupo'); return; }
-  const base = location.href.split('?')[0].replace(/[^/]*$/, '');
-  copyText(base + 'index.html?grupo=' + encodeURIComponent(code), 'Enlace con el grupo copiado');
-}
 function exportBackup() {
   const data = buildBackup(maps);
   downloadFile('respaldo-qg2-' + todayStr() + '.json', JSON.stringify(data, null, 2), 'application/json');
@@ -630,7 +625,6 @@ async function syncNow() {
   try {
     const counts = await migrateFromLocalStorage();
     await loadMapsFromDB();
-    document.getElementById('group-code').value = getGroup();
     renderAll();
     setSyncNote('Sincronizado desde este navegador: ' + counts.estudiantes + ' estudiante(s), ' + counts.examenes + ' examen(es), ' + counts.records + ' récord(s), ' + counts.progreso + ' actividad(es). Nada de lo guardado se borró.');
     showToast('Sincronizado');
@@ -651,7 +645,6 @@ document.getElementById('import-file').addEventListener('change', async ev => {
     const result = applySnapshotToMaps(maps, snap);
     await idbPutMany(result.changed);
     await loadMapsFromDB();
-    document.getElementById('group-code').value = getGroup();
     renderAll();
     setSyncNote('Respaldo importado de ' + file.name + ': ' + result.counts.estudiantes + ' estudiante(s), ' + result.counts.examenes + ' examen(es), ' + result.counts.records + ' récord(s), ' + result.counts.progreso + ' actividad(es). La fusión no borró nada de lo que ya estaba guardado.');
     showToast('Respaldo importado: ' + result.counts.estudiantes + ' estudiante(s)');
@@ -660,20 +653,114 @@ document.getElementById('import-file').addEventListener('change', async ev => {
   }
 });
 
-/* ================= Nube (Firestore, opcional) =================
-   Si hay config real de Firebase y el docente inicia sesión, los
-   estudiantes de Firestore se mezclan en tiempo real con los de IndexedDB.
-   Para los datos de identidad manda la nube; para exámenes y récords se
-   queda el mejor puntaje (así un examen hecho sin conexión no se pierde).
+/* ================= Nube (Firestore, opcional) — alcance por grupos =================
+   Cada docente ve SOLO a los estudiantes de SUS grupos, no a todos.
+   - Al iniciar sesión se leen sus grupos (where ownerUid == su UID).
+   - Estudiantes, exámenes y récords se leen con where('group', 'in', [sus
+     códigos]): es la consulta que permiten las reglas (firestore.rules),
+     que comprueban el grupo con get() sobre groups/{group}. Una consulta
+     sin ese filtro sería denegada: las reglas no filtran.
+   - `in` acepta hasta 10 valores: si el docente tiene más de 10 grupos,
+     las consultas se parten en trozos de 10 y se juntan los resultados.
+   - Para los datos de identidad manda la nube; para exámenes y récords se
+     queda el mejor puntaje (así un examen hecho sin conexión no se pierde).
    Sin config o sin sesión, el panel sigue como antes, solo con IndexedDB.
    Los datos de la nube viven solo en memoria: no se escriben a IndexedDB
-   automáticamente; el respaldo JSON sí los incluye al exportar. */
+   automáticamente; el respaldo JSON sí los incluye al exportar.
+   Nota: los exámenes y récords escritos antes del alcance por grupos no
+   llevan el campo `group` y no aparecen en estas consultas filtradas
+   (los récords se re-sincronizan con grupo al abrir el hub; los exámenes
+   antiguos se ven al reimportar el respaldo JSON o al repetir el examen). */
 let fbReady = false;
 let fbUser = null;
 let fbUnsub = [];
+let groupsUnsub = null;
+let myGroups = []; // [{ code, name }] grupos de este docente
+let cloudChunks = []; // por cada trozo de grupos: { students, exams, records }
 let cloudStudents = {}; // uid -> datos del doc students/{uid}
 let cloudExams = {};    // uid -> { moduleId: { score, total, passed, date } }
 let cloudRecords = {};  // uid -> { gameId: best }
+
+/* Parte un arreglo en trozos de n (para el límite de 10 del `in`). */
+function chunk(arr, n) {
+  const out = [];
+  for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n));
+  return out;
+}
+/* Código aleatorio de grupo: QG2-XXXX (letras y dígitos). */
+function groupCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = 'QG2-';
+  for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  return code;
+}
+function renderGroups() {
+  const box = document.getElementById('groups-list');
+  const empty = document.getElementById('groups-empty');
+  if (!myGroups.length) { box.innerHTML = ''; empty.classList.remove('view-hidden'); return; }
+  empty.classList.add('view-hidden');
+  box.innerHTML = myGroups.map(g =>
+    '<div class="student-row" style="cursor:default">' +
+      '<span style="flex:1;min-width:10rem"><b>' + escapeHtml(g.name || g.code) + '</b><br><span class="muted" style="font-size:.8rem">Código: ' + escapeHtml(g.code) + '</span></span>' +
+      '<button class="btn" onclick="copyGroupHubLink(\'' + escapeHtml(g.code) + '\')">🔗 Copiar enlace</button>' +
+      '<button class="btn" onclick="deleteGroup(\'' + escapeHtml(g.code) + '\')">🗑 Borrar</button>' +
+    '</div>').join('');
+}
+function copyGroupHubLink(code) {
+  const base = location.href.split('?')[0].replace(/[^/]*$/, '');
+  copyText(base + 'index.html?grupo=' + encodeURIComponent(code), 'Enlace del grupo ' + code + ' copiado');
+}
+async function createGroup() {
+  if (!fbReady || !fbUser) { showToast('Inicia sesión como docente primero'); return; }
+  const name = document.getElementById('new-group-name').value.trim();
+  const dbfs = firebase.firestore();
+  // El código es el ID del documento: si choca con el grupo de otro
+  // docente, la regla lo deniega y se reintenta con otro código.
+  let lastErr = null;
+  for (let i = 0; i < 5; i++) {
+    const code = groupCode();
+    try {
+      await dbfs.collection('groups').doc(code).set({
+        ownerUid: fbUser.uid, name: name || ('Grupo ' + code), code: code,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      document.getElementById('new-group-name').value = '';
+      showToast('Grupo creado: ' + code + ' — comparte su enlace con tus estudiantes');
+      return;
+    } catch (e) { lastErr = e; }
+  }
+  showToast('No se pudo crear el grupo: ' + (lastErr && lastErr.message ? lastErr.message : 'revisa las reglas de Firestore'));
+}
+async function deleteGroup(code) {
+  if (!fbReady || !fbUser) return;
+  if (!confirm('¿Borrar el grupo ' + code + '? Los estudiantes de ese grupo dejarán de aparecer en tu panel.')) return;
+  try {
+    await firebase.firestore().collection('groups').doc(code).delete();
+    showToast('Grupo ' + code + ' borrado');
+  } catch (e) {
+    showToast('No se pudo borrar el grupo');
+  }
+}
+function startGroupsListener() {
+  stopGroupsListener();
+  if (!fbReady || !fbUser) return;
+  const dbfs = firebase.firestore();
+  groupsUnsub = dbfs.collection('groups').where('ownerUid', '==', fbUser.uid).onSnapshot(function (qs) {
+    myGroups = [];
+    qs.forEach(function (doc) {
+      const d = doc.data() || {};
+      myGroups.push({ code: doc.id, name: d.name || doc.id, ownerUid: d.ownerUid || '' });
+    });
+    myGroups.sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
+    renderGroups();
+    startCloudListeners();
+  }, function () {
+    setCloudStatus('Nube: no se pudieron leer tus grupos (revisa las reglas de Firestore)');
+  });
+}
+function stopGroupsListener() {
+  if (groupsUnsub) { try { groupsUnsub(); } catch (e) {} groupsUnsub = null; }
+}
 
 function fbEnabled() {
   try {
@@ -689,8 +776,8 @@ function fbInit() {
     firebase.auth().onAuthStateChanged(function (u) {
       fbUser = u;
       updateTeacherUI();
-      if (u) startCloudListeners();
-      else stopCloudListeners();
+      if (u) startGroupsListener(); // los grupos mandan: al llegar, arrancan las lecturas filtradas
+      else { stopGroupsListener(); stopCloudListeners(); }
     });
   } catch (e) { fbReady = false; }
 }
@@ -744,46 +831,73 @@ function applyCloudSnapshot() {
   renderAll();
   setCloudStatus('Nube: ' + Object.keys(cloudStudents).length + ' estudiante(s) en línea');
 }
+function rebuildCloudFromChunks() {
+  cloudStudents = {}; cloudExams = {}; cloudRecords = {};
+  cloudChunks.forEach(function (c) {
+    Object.assign(cloudStudents, c.students);
+    Object.keys(c.exams).forEach(function (uid) { cloudExams[uid] = Object.assign({}, cloudExams[uid], c.exams[uid]); });
+    Object.keys(c.records).forEach(function (uid) { cloudRecords[uid] = Object.assign({}, cloudRecords[uid], c.records[uid]); });
+  });
+}
 function startCloudListeners() {
   stopCloudListeners();
   if (!fbReady || !fbUser) return;
+  if (!myGroups.length) {
+    setCloudStatus('Nube: crea un grupo arriba para ver a tus estudiantes');
+    return;
+  }
+  const codes = myGroups.map(function (g) { return g.code; });
   const dbfs = firebase.firestore();
-  fbUnsub.push(dbfs.collection('students').onSnapshot(function (qs) {
-    cloudStudents = {};
-    qs.forEach(function (doc) { cloudStudents[doc.id] = doc.data(); });
-    applyCloudSnapshot();
-  }, function () { setCloudStatus('Nube: no se pudo leer (revisa las reglas de Firestore y que tu UID esté en teachers/)'); }));
-  fbUnsub.push(dbfs.collectionGroup('exams').onSnapshot(function (qs) {
-    cloudExams = {};
-    qs.forEach(function (doc) {
-      const uid = doc.ref.parent.parent.id;
-      if (!cloudExams[uid]) cloudExams[uid] = {};
-      cloudExams[uid][doc.id] = doc.data();
-    });
-    applyCloudSnapshot();
-  }, function () {}));
-  fbUnsub.push(dbfs.collectionGroup('records').onSnapshot(function (qs) {
-    cloudRecords = {};
-    qs.forEach(function (doc) {
-      const uid = doc.ref.parent.parent.id;
-      if (!cloudRecords[uid]) cloudRecords[uid] = {};
-      cloudRecords[uid][doc.id] = doc.data().best;
-    });
-    applyCloudSnapshot();
-  }, function () {}));
+  const parts = chunk(codes, 10);
+  cloudChunks = parts.map(function () { return { students: {}, exams: {}, records: {} }; });
+  cloudChunks.forEach(function (c, ci) {
+    const part = parts[ci];
+    fbUnsub.push(dbfs.collection('students').where('group', 'in', part).onSnapshot(function (qs) {
+      c.students = {};
+      qs.forEach(function (doc) { c.students[doc.id] = doc.data(); });
+      rebuildCloudFromChunks();
+      applyCloudSnapshot();
+    }, function () { setCloudStatus('Nube: no se pudo leer (revisa las reglas de Firestore y tus grupos)'); }));
+    fbUnsub.push(dbfs.collectionGroup('exams').where('group', 'in', part).onSnapshot(function (qs) {
+      c.exams = {};
+      qs.forEach(function (doc) {
+        const uid = doc.ref.parent.parent.id;
+        if (!c.exams[uid]) c.exams[uid] = {};
+        c.exams[uid][doc.id] = doc.data();
+      });
+      rebuildCloudFromChunks();
+      applyCloudSnapshot();
+    }, function () {}));
+    fbUnsub.push(dbfs.collectionGroup('records').where('group', 'in', part).onSnapshot(function (qs) {
+      c.records = {};
+      qs.forEach(function (doc) {
+        const uid = doc.ref.parent.parent.id;
+        if (!c.records[uid]) c.records[uid] = {};
+        c.records[uid][doc.id] = doc.data().best;
+      });
+      rebuildCloudFromChunks();
+      applyCloudSnapshot();
+    }, function () {}));
+  });
 }
 function stopCloudListeners() {
   fbUnsub.forEach(function (u) { try { u(); } catch (e) {} });
   fbUnsub = [];
+  cloudChunks = [];
   cloudStudents = {}; cloudExams = {}; cloudRecords = {};
 }
 function updateTeacherUI() {
   const logged = !!fbUser;
   document.getElementById('teacher-login-form').classList.toggle('view-hidden', logged);
   document.getElementById('teacher-session').classList.toggle('view-hidden', !logged);
+  document.getElementById('groups-login-note').classList.toggle('view-hidden', logged);
+  document.getElementById('groups-ui').classList.toggle('view-hidden', !logged);
   if (logged) {
     document.getElementById('teacher-email-label').textContent = fbUser.email || '';
     setCloudStatus('Nube: conectando…');
+  } else {
+    myGroups = [];
+    renderGroups();
   }
 }
 function setCloudStatus(text) {
@@ -807,9 +921,12 @@ function teacherLogin() {
 function teacherLogout() {
   if (!fbReady) return;
   firebase.auth().signOut().catch(function () {});
+  stopGroupsListener();
+  stopCloudListeners();
+  myGroups = [];
+  renderGroups();
   // Al cerrar sesión se vuelve a la vista solo local (IndexedDB).
   loadMapsFromDB().then(function () {
-    document.getElementById('group-code').value = getGroup();
     renderAll();
   }).catch(function () {});
 }
@@ -826,14 +943,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Al abrir el panel se migran/sincronizan los datos de localStorage a IndexedDB (fusión, sin borrar).
     const counts = await migrateFromLocalStorage();
     await loadMapsFromDB();
-    // Si la URL trae ?grupo=, se guarda como ajuste del docente.
-    const params = new URLSearchParams(location.search);
-    if (params.get('grupo')) {
-      const r = applySnapshotToMaps(maps, { ajustes: [{ key: 'group', value: params.get('grupo') }] });
-      await idbPutMany(r.changed);
-      await loadMapsFromDB();
-    }
-    document.getElementById('group-code').value = getGroup();
     renderAll();
     const total = counts.estudiantes + counts.examenes + counts.records + counts.progreso;
     setSyncNote(total > 0
